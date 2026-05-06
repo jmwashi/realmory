@@ -1,41 +1,64 @@
 import Link from "next/link";
+import {
+  BookOpen,
+  EyeOff,
+  Map,
+  Brain,
+  Layers,
+  Lock,
+  Clock,
+  MapPin,
+  BookMarked,
+  Archive,
+} from "lucide-react";
 
 import { ThemeToggle } from "./app/theme-toggle";
+import {
+  FadeIn,
+  FadeInSection,
+  StaggerChildren,
+  StaggerItem,
+} from "./landing-motion";
+
+import type { LucideIcon } from "lucide-react";
 
 const tableSignals = [
   {
     title: "Session Prep",
     copy: "Scene outlines, NPC cues, and encounter notes laid out before the first roll.",
     tone: "amber",
+    icon: BookOpen,
   },
   {
     title: "Private Canon",
     copy: "Truths only the DM knows. Faction secrets, hidden timelines, reveal triggers.",
     tone: "plum",
+    icon: EyeOff,
   },
   {
     title: "Player Reveals",
     copy: "Handouts, maps, and lore staged for the moment they matter most.",
     tone: "coral",
+    icon: Map,
   },
 ] as const;
 
-const tableFeatures = [
-  ["Campaign Memory", "Every NPC, location, and thread \u2014 linked and searchable"],
-  ["Session Toolkit", "Scene prep, initiative, handouts, all in one view"],
-  ["DM-Only Canon", "Private notes that never leak to the player side"],
-] as const;
+const tableFeatures: readonly [string, string, LucideIcon][] = [
+  ["Campaign Memory", "Every NPC, location, and thread \u2014 linked and searchable", Brain],
+  ["Session Toolkit", "Scene prep, initiative, handouts, all in one view", Layers],
+  ["DM-Only Canon", "Private notes that never leak to the player side", Lock],
+];
 
-const worldBuilding = [
-  ["Faction Clocks", "Track the forces moving behind the scenes between sessions"],
-  ["Linked Atlas", "Locations, NPCs, and lore entries that reference each other"],
-  ["Player Journals", "What your party knows, in their own words"],
-  ["Session Archive", "A running record of every session, searchable by thread"],
-] as const;
+const worldBuilding: readonly [string, string, LucideIcon][] = [
+  ["Faction Clocks", "Track the forces moving behind the scenes between sessions", Clock],
+  ["Linked Atlas", "Locations, NPCs, and lore entries that reference each other", MapPin],
+  ["Player Journals", "What your party knows, in their own words", BookMarked],
+  ["Session Archive", "A running record of every session, searchable by thread", Archive],
+];
 
 export default function Home() {
   return (
-    <main className="app-shell">
+    <main className="app-shell landing">
       <header className="topbar">
         <a aria-label="Realmory home" className="brand" href="/">
           <span aria-hidden="true" className="brand-mark">
@@ -57,18 +80,18 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="workspace">
-        <section aria-labelledby="hero-title" className="panel command-panel">
-          <p className="section-title">For game masters who run long campaigns</p>
-          <h1 className="hero-title" id="hero-title">
-            Your table, remembered.
-          </h1>
-          <p className="hero-copy">
-            Realmory keeps the full weight of your campaign &mdash; every NPC, faction, secret, and session &mdash;
-            organized and ready for the next time you sit down. Built for DMs who run worlds that last.
+      {/* Hero */}
+      <section className="landing-hero">
+        <div aria-hidden="true" className="hero-glow" />
+        <FadeIn>
+          <p className="landing-overline">For game masters who run long campaigns</p>
+          <h1 className="landing-title">Your table, remembered.</h1>
+          <p className="landing-copy">
+            Realmory keeps the full weight of your campaign &mdash; every NPC, faction, secret, and
+            session &mdash; organized and ready for the next time you sit down. Built for DMs who
+            run worlds that last.
           </p>
-
-          <div className="hero-actions">
+          <div className="landing-actions">
             <Link className="realmory-button realmory-button--primary" href="/sign-up">
               Start your table
             </Link>
@@ -76,49 +99,62 @@ export default function Home() {
               Sign in
             </Link>
           </div>
+        </FadeIn>
+      </section>
 
-          <div aria-label="What Realmory does" className="session-board">
-            {tableSignals.map((signal) => (
-              <article className="signal" data-tone={signal.tone} key={signal.title}>
-                <strong>{signal.title}</strong>
-                <p>{signal.copy}</p>
-              </article>
-            ))}
-          </div>
-        </section>
+      {/* Signal cards */}
+      <StaggerChildren className="landing-signals">
+        {tableSignals.map((signal) => {
+          const Icon = signal.icon;
+          return (
+            <StaggerItem
+              className="signal-card"
+              data-tone={signal.tone}
+              key={signal.title}
+            >
+              <div className="signal-card-icon">
+                <Icon size={20} />
+              </div>
+              <strong>{signal.title}</strong>
+              <p>{signal.copy}</p>
+            </StaggerItem>
+          );
+        })}
+      </StaggerChildren>
 
-        <aside className="side-stack">
-          <section aria-labelledby="features-title" className="panel compact-panel">
-            <p className="section-title" id="features-title">
-              What you get
-            </p>
-            <div className="list">
-              {tableFeatures.map(([title, detail]) => (
-                <div className="list-row" key={title}>
-                  <div>
-                    <strong>{title}</strong>
-                    <span>{detail}</span>
-                  </div>
-                </div>
-              ))}
+      {/* Features */}
+      <FadeInSection className="landing-section">
+        <h2 className="landing-heading">What you get</h2>
+        <div className="feature-list">
+          {tableFeatures.map(([title, detail, Icon]) => (
+            <div className="feature-row" key={title}>
+              <div className="feature-row-icon">
+                <Icon size={20} />
+              </div>
+              <div>
+                <strong>{title}</strong>
+                <span>{detail}</span>
+              </div>
             </div>
-          </section>
+          ))}
+        </div>
+      </FadeInSection>
 
-          <section aria-labelledby="world-title" className="panel compact-panel">
-            <p className="section-title" id="world-title">
-              A world that grows
-            </p>
-            <div className="map-grid">
-              {worldBuilding.map(([title, detail]) => (
-                <div className="map-cell" key={title}>
-                  <strong>{title}</strong>
-                  <span>{detail}</span>
-                </div>
-              ))}
+      {/* World building */}
+      <FadeInSection className="landing-section">
+        <h2 className="landing-heading">A world that grows</h2>
+        <div className="landing-world-grid">
+          {worldBuilding.map(([title, detail, Icon]) => (
+            <div className="world-cell" key={title}>
+              <div className="world-cell-icon">
+                <Icon size={18} />
+              </div>
+              <strong>{title}</strong>
+              <span>{detail}</span>
             </div>
-          </section>
-        </aside>
-      </div>
+          ))}
+        </div>
+      </FadeInSection>
     </main>
   );
 }

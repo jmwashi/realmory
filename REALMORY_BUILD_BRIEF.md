@@ -276,7 +276,7 @@ DATABASE_URL="postgresql://realmory:realmory@localhost:5432/realmory" pnpm db:se
 pnpm dev                 # http://localhost:3000
 ```
 
-UI/auth buildout (uncommitted, May 6, 2026):
+UI/auth buildout committed in `a94a027`:
 
 - Dark+warm theme system with light/dark toggle (dark default). CSS variables defined in `:root`/`[data-theme="dark"]` and `[data-theme="light"]` blocks in `globals.css`. Theme preference persisted via `localStorage("realmory-theme")`. Inline `<script>` in root layout prevents flash of wrong theme.
 - Evocative RPG-appropriate copy replaces corporate SaaS language across all pages. Auth forms: "Welcome back, Game Master" / "Claim your table." Landing: "Your table, remembered." Dashboard: "Begin a new campaign." Campaign detail: "This is your campaign's command table."
@@ -287,7 +287,7 @@ UI/auth buildout (uncommitted, May 6, 2026):
 - Landing page redesign: atmospheric hero ("Your table, remembered"), feature signal cards (Session Prep, Private Canon, Player Reveals), sidebar panels (What you get, A world that grows). Simplified nav with sign-in/sign-up CTAs.
 - Campaign detail page: signal cards with tone colors (Session Prep, Access & Roles, System Foundation), "Coming soon" sidebar replacing "Next branch" with evocative entity/graph descriptions.
 
-New files created:
+Files created in `a94a027`:
 
 - `apps/web/src/lib/auth-client.ts` — Better Auth client for signOut/updateUser/changePassword.
 - `apps/web/src/app/app/theme-toggle.tsx` — Client component for dark/light toggle with localStorage.
@@ -296,7 +296,7 @@ New files created:
 - `apps/web/src/app/app/settings/page.tsx` — Server component settings page shell.
 - `apps/web/src/app/app/settings/settings-form.tsx` — Client component for profile/password forms.
 
-Modified files:
+Files modified in `a94a027`:
 
 - `apps/web/src/app/globals.css` — Full dark/light theme variable system, new CSS classes for user menu, theme toggle, settings, empty state, role badges, campaign card meta.
 - `apps/web/src/app/layout.tsx` — Dark color scheme, updated metadata, inline theme initialization script with `suppressHydrationWarning`.
@@ -306,7 +306,18 @@ Modified files:
 - `apps/web/src/app/campaigns/[campaignId]/page.tsx` — AppTopbar integration, signal card tones, copy overhaul.
 - `packages/db/prisma/seed.ts` — Top-level await replaced with `.then()/.catch()` for tsx CJS compatibility.
 
-Verified: `pnpm lint`, `pnpm typecheck`, and `pnpm build` all pass clean.
+Verified: `pnpm lint`, `pnpm typecheck`, and `pnpm build` all pass clean after `a94a027`.
+
+Landing page polish (uncommitted, May 6, 2026):
+
+- Added `framer-motion` (^12.38.0) and `lucide-react` (^1.14.0) dependencies.
+- Cinzel display font loaded via `next/font/google` with CSS variable `--font-display`, applied to `<html>` element.
+- New `apps/web/src/app/landing-motion.tsx` — Client-side Framer Motion wrappers: `FadeIn`, `FadeInSection`, `StaggerChildren`, `StaggerItem`. Scroll-triggered entrance animations with `whileInView`, stagger delays, and `viewport: { once: true }`.
+- Landing page restructured from sidebar layout to full-width stacked sections: hero, signal cards, features list, world-building grid.
+- Lucide icons added to signal cards (`BookOpen`, `EyeOff`, `Map`), feature rows (`Brain`, `Layers`, `Lock`), and world-building cells (`Clock`, `MapPin`, `BookMarked`, `Archive`).
+- New CSS: hero glow effect (dual radial gradients with blur), dot-grid background pattern, `landing-hero`/`landing-signals`/`landing-section` section styles, `signal-card` with icon badges, `feature-row` with icon column, `world-cell` grid items, responsive breakpoints.
+- New theme variables: `--hero-glow-1`, `--hero-glow-2`, `--section-divider`, `--dot-grid-color` in both dark and light themes.
+- `StaggerItem` renders `<motion.article>` with `data-tone` attribute for existing tone-based color styling.
 
 Web app routes after buildout:
 
@@ -324,7 +335,7 @@ Next branch to start:
 
 Recommended next work:
 
-- Review and commit the current uncommitted `core/data-auth` changes (data+auth+UI buildout).
+- Commit the current uncommitted landing page polish (motion, icons, display font).
 - Run the Playwright smoke against the live local Postgres.
 - Start `core/entities-graph`: add entity model, entity types/templates, fields/blocks, aliases/tags, deterministic wiki links, backlinks, unresolved-link handling, search repository APIs, and permission-aware server routes/actions.
 - Keep visibility/reveal, session cockpit, content packs, commerce, and AI out of the next branch except where small schema placeholders are required.
