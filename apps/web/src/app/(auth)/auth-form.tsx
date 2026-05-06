@@ -1,0 +1,192 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+
+import type { EnabledSocialProvider } from "@realmory/auth";
+
+type AuthMode = "sign-in" | "sign-up";
+
+type AuthFormProps = {
+  mode: AuthMode;
+  socialProviders: EnabledSocialProvider[];
+};
+
+const authCopy = {
+  "sign-in": {
+    action: "Sign in",
+    endpoint: "/api/auth/sign-in/email",
+    footerAction: "Create an account",
+    footerHref: "/sign-up",
+    footerLead: "New to Realmory?",
+    heading: "Sign in to Realmory",
+    subheading: "Return to your campaign command center.",
+  },
+  "sign-up": {
+    action: "Create account",
+    endpoint: "/api/auth/sign-up/email",
+    footerAction: "Sign in",
+    footerHref: "/sign-in",
+    footerLead: "Already have an account?",
+    heading: "Create your Realmory account",
+    subheading: "Start the campaign memory layer for your table.",
+  },
+} as const;
+
+export function AuthForm({ mode, socialProviders }: AuthFormProps) {
+  const copy = authCopy[mode];
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, setIsPending] = useState(false);
+
+  const callbackURL = searchParams.get("callbackURL") ?? "/app";
+
+  async function submitAuthForm(formData: FormData) {
+    setError(null);
+    setIsPending(true);
+
+    const body =
+      mode === "sign-up"
+        ? {
+            callbackURL,
+            email: readFormValue(formData, "email"),
+            name: readFormValue(formData, "name"),
+            password: readFormValue(formData, "password"),
+          }
+        : {
+            callbackURL,
+            email: readFormValue(formData, "email"),
+            password: readFormValue(formData, "password"),
+          };
+
+    const response = await fetch(copy.endpoint, {
+      body: JSON.stringify(body),
+      credentials: "include",
+      headers: {
+        "content-type": "application/json",
+      },
+      method: "POST",
+    });
+
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => null)) as {
+        message?: string;
+      } | null;
+
+      setError(payload?.message ?? "Authentication failed. Check your details and try again.");
+      setIsPending(false);
+      return;
+    }
+
+    router.push(callbackURL);
+    router.refresh();
+  }
+
+  async function signInWithSocial(providerId: EnabledSocialProvider["id"]) {
+    setError(null);
+    setIsPending(true);
+
+    const response = await fetch("/api/auth/sign-in/social", {
+      body: JSON.stringify({
+        callbackURL,
+        provider: providerId,
+      }),
+      credentials: "include",
+      headers: {
+        "content-type": "application/json",
+      },
+      method: "POST",
+    });
+
+    const payload = (await response.json().catch(() => null)) as {
+      message?: string;
+      url?: string;
+    } | null;
+
+    if (!response.ok || !payload?.url) {
+      setError(payload?.message ?? "Social sign-in is not available right now.");
+      setIsPending(false);
+      return;
+    }
+
+    window.location.href = payload.url;
+  }
+
+  return (
+    <section aria-labelledby={`${mode}-title`} className="auth-card">
+      <div>
+        <p className="section-title">Realmory account</p>
+        <h1 className="auth-title" id={`${mode}-title`}>
+          {copy.heading}
+        </h1>
+        <p className="auth-copy">{copy.subheading}</p>
+      </div>
+
+      {socialProviders.length > 0 ? (
+        <div className="social-stack">
+          {socialProviders.map((provider) => (
+            <button
+              className="realmory-button realmory-button--secondary full-width-button"
+              disabled={isPending}
+              key={provider.id}
+              onClick={() => void signInWithSocial(provider.id)}
+              type="button"
+            >
+              Continue with {provider.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <form action={submitAuthForm} className="auth-form">
+        {mode === "sign-up" ? (
+          <label>
+            <span>Name</span>
+            <input autoComplete="name" name="name" required type="text" />
+          </label>
+        ) : null}
+
+        <label>
+          <span>Email</span>
+          <input autoComplete="email" name="email" required type="email" />
+        </label>
+
+        <label>
+          <span>Password</span>
+          <input
+            autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
+            minLength={8}
+            name="password"
+            required
+            type="password"
+          />
+        </label>
+
+        {error ? (
+          <p aria-live="polite" className="form-error">
+            {error}
+          </p>
+        ) : null}
+
+        <button
+          className="realmory-button realmory-button--primary full-width-button"
+          disabled={isPending}
+          type="submit"
+        >
+          {isPending ? "Working..." : copy.action}
+        </button>
+      </form>
+
+      <p className="auth-footer">
+        {copy.footerLead} <a href={copy.footerHref}>{copy.footerAction}</a>
+      </p>
+    </section>
+  );
+}
+
+function readFormValue(formData: FormData, key: string) {
+  const value = formData.get(key);
+
+  return typeof value === "string" ? value : "";
+}

@@ -2,7 +2,13 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  transpilePackages: ["@realmory/config", "@realmory/domain", "@realmory/ui"],
+  transpilePackages: [
+    "@realmory/auth",
+    "@realmory/config",
+    "@realmory/db",
+    "@realmory/domain",
+    "@realmory/ui",
+  ],
 };
 
 export default nextConfig;

@@ -3,10 +3,12 @@ PLAN.md
 # Dependencies
 node_modules/
 .pnpm-store/
+.tools/
 
 # Framework and build output
 .next/
 apps/web/next-env.d.ts
+packages/db/src/generated/
 out/
 dist/
 build/

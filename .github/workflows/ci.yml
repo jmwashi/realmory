@@ -15,6 +15,25 @@ jobs:
   quality:
     name: Quality
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: realmory
+          POSTGRES_PASSWORD: realmory
+          POSTGRES_USER: realmory
+        options: >-
+          --health-cmd "pg_isready -U realmory -d realmory"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+    env:
+      APP_ENV: local
+      AUTH_SECRET: realmory-ci-auth-secret-with-enough-length
+      DATABASE_URL: postgresql://realmory:realmory@localhost:5432/realmory
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,6 +56,12 @@ jobs:
           else
             pnpm install --no-frozen-lockfile
           fi
+
+      - name: Generate Prisma client
+        run: pnpm db:generate
+
+      - name: Deploy database migrations
+        run: pnpm db:deploy
 
       - name: Lint
         run: pnpm lint

@@ -1,5 +1,5 @@
 {
   "extends": "../config/tsconfig/node.json",
-  "include": ["src/**/*.ts"],
+  "include": ["prisma/**/*.ts", "prisma.config.ts", "src/**/*.ts"],
   "exclude": ["node_modules"]
 }

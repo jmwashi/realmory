@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: realmory
+      POSTGRES_PASSWORD: realmory
+      POSTGRES_USER: realmory
+    healthcheck:
+      interval: 5s
+      retries: 10
+      test: ["CMD-SHELL", "pg_isready -U realmory -d realmory"]
+      timeout: 5s
+    ports:
+      - "5432:5432"
+    volumes:
+      - realmory_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  realmory_postgres_data:

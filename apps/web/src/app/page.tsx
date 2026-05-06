@@ -1,4 +1,5 @@
 import { Button } from "@realmory/ui";
+import Link from "next/link";
 
 const sessionSignals = [
   {
@@ -51,7 +52,9 @@ export default function Home() {
           <a href="/">Players</a>
         </nav>
 
-        <Button type="button">New campaign</Button>
+        <Link className="realmory-button realmory-button--primary" href="/sign-up">
+          New campaign
+        </Link>
       </header>
 
       <div className="workspace">
@@ -66,7 +69,9 @@ export default function Home() {
           </p>
 
           <div className="hero-actions">
-            <Button type="button">Open tonight</Button>
+            <Link className="realmory-button realmory-button--primary" href="/sign-in">
+              Open tonight
+            </Link>
             <Button type="button" variant="secondary">
               Import pack
             </Button>

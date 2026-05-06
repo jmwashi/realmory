@@ -16,12 +16,15 @@ Install Node.js 22 or newer, then enable pnpm through Corepack or install pnpm 1
 
 ```bash
 pnpm install
+pnpm db:start
+pnpm db:deploy
 pnpm dev
 ```
 
 Useful checks:
 
 ```bash
+pnpm db:generate
 pnpm lint
 pnpm typecheck
 pnpm test
