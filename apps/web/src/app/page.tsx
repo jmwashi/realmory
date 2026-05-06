@@ -13,12 +13,7 @@ import {
 } from "lucide-react";
 
 import { ThemeToggle } from "./app/theme-toggle";
-import {
-  FadeIn,
-  FadeInSection,
-  StaggerChildren,
-  StaggerItem,
-} from "./landing-motion";
+import { FadeIn, FadeInSection, StaggerChildren, StaggerItem } from "./landing-motion";
 
 import type { LucideIcon } from "lucide-react";
 
@@ -107,11 +102,7 @@ export default function Home() {
         {tableSignals.map((signal) => {
           const Icon = signal.icon;
           return (
-            <StaggerItem
-              className="signal-card"
-              data-tone={signal.tone}
-              key={signal.title}
-            >
+            <StaggerItem className="signal-card" data-tone={signal.tone} key={signal.title}>
               <div className="signal-card-icon">
                 <Icon size={20} />
               </div>

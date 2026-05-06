@@ -1,4 +1,8 @@
-import { createWorkspaceWithCampaign, getPrismaClient } from "../src";
+import {
+  createWorkspaceWithCampaign,
+  ensureCoreEntityTypesForCampaign,
+  getPrismaClient,
+} from "../src";
 
 const prisma = getPrismaClient();
 
@@ -23,14 +27,16 @@ async function main() {
   });
 
   if (existingMembership) {
+    await ensureCoreEntityTypesForCampaign(existingMembership.campaignId);
     return;
   }
 
-  await createWorkspaceWithCampaign({
+  const { campaign } = await createWorkspaceWithCampaign({
     campaignName: "Harbor of Ash",
     ownerUserId: user.id,
     workspaceName: "Sample Realmory Table",
   });
+  await ensureCoreEntityTypesForCampaign(campaign.id);
 }
 
 main()

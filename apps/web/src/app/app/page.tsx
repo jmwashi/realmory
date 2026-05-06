@@ -59,8 +59,8 @@ export default async function AppPage() {
           <p className="section-title">Your table</p>
           <h1 className="hero-title">Begin a new campaign.</h1>
           <p className="hero-copy">
-            Every great campaign starts with a name and a place to keep it. Realmory handles the workspace &mdash; you
-            bring the world.
+            Every great campaign starts with a name and a place to keep it. Realmory handles the
+            workspace &mdash; you bring the world.
           </p>
         </div>
 
@@ -77,7 +77,13 @@ export default async function AppPage() {
 
           <label>
             <span>Campaign name</span>
-            <input autoFocus name="campaignName" placeholder="e.g. The Shattered Coast" required type="text" />
+            <input
+              autoFocus
+              name="campaignName"
+              placeholder="e.g. The Shattered Coast"
+              required
+              type="text"
+            />
           </label>
 
           <button className="realmory-button realmory-button--primary" type="submit">
@@ -93,8 +99,18 @@ export default async function AppPage() {
           </p>
           <div className="campaign-grid">
             {campaigns.map((c) => (
-              <Link className="campaign-card" href={`/campaigns/${c.campaignId}`} key={c.campaignId}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <Link
+                className="campaign-card"
+                href={`/campaigns/${c.campaignId}`}
+                key={c.campaignId}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                  }}
+                >
                   <strong>{c.campaignName}</strong>
                   <span className={roleBadgeClass(c.memberRole)}>{roleLabel(c.memberRole)}</span>
                 </div>
@@ -112,8 +128,8 @@ export default async function AppPage() {
         <section className="empty-state">
           <p className="empty-state-title">No campaigns yet</p>
           <p className="empty-state-copy">
-            Every world needs a first page. Create a campaign above and start building the realm your players will
-            remember.
+            Every world needs a first page. Create a campaign above and start building the realm
+            your players will remember.
           </p>
         </section>
       )}

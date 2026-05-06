@@ -28,6 +28,8 @@ model User {
   campaignMembers   CampaignMember[]
   createdWorkspaces Workspace[]       @relation("WorkspaceCreator")
   createdCampaigns  Campaign[]        @relation("CampaignCreator")
+  createdEntities   Entity[]          @relation("EntityCreator")
+  updatedEntities   Entity[]          @relation("EntityUpdater")
 
   @@map("user")
 }
@@ -118,6 +120,11 @@ model Campaign {
   createdBy       User             @relation("CampaignCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
+  entityAliases   EntityAlias[]
+  entityLinks     EntityLink[]
+  entityTags      EntityTag[]
+  entityTypes     EntityType[]
+  entities        Entity[]
   members         CampaignMember[]
 
   @@index([workspaceId])
@@ -138,4 +145,133 @@ model CampaignMember {
   @@unique([campaignId, userId])
   @@index([userId])
   @@map("campaign_member")
+}
+
+model EntityType {
+  id               String   @id @default(uuid())
+  campaignId       String
+  campaign         Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  key              String
+  name             String
+  description      String
+  fieldDefinitions Json     @default("[]")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  entities         Entity[]
+
+  @@unique([campaignId, key])
+  @@index([campaignId])
+  @@map("entity_type")
+}
+
+model Entity {
+  id              String          @id @default(uuid())
+  campaignId      String
+  campaign        Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  typeId          String
+  type            EntityType      @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  title           String
+  lookupKey       String
+  summary         String          @default("")
+  dmNotes         String          @default("")
+  archivedAt      DateTime?
+  createdByUserId String
+  createdBy       User            @relation("EntityCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedByUserId String
+  updatedBy       User            @relation("EntityUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  aliases         EntityAlias[]
+  fields          EntityField[]
+  inboundLinks    EntityLink[]    @relation("EntityInboundLinks")
+  outboundLinks   EntityLink[]    @relation("EntityOutboundLinks")
+  taggings        EntityTagging[]
+
+  @@unique([campaignId, lookupKey])
+  @@index([campaignId, typeId])
+  @@index([createdByUserId])
+  @@index([updatedByUserId])
+  @@map("entity")
+}
+
+model EntityField {
+  id        String   @id @default(uuid())
+  entityId  String
+  entity    Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  key       String
+  label     String
+  value     String   @default("")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([entityId, key])
+  @@index([entityId])
+  @@map("entity_field")
+}
+
+model EntityAlias {
+  id        String   @id @default(uuid())
+  campaignId String
+  campaign  Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  entityId  String
+  entity    Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  name      String
+  lookupKey String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([campaignId, lookupKey])
+  @@index([entityId])
+  @@map("entity_alias")
+}
+
+model EntityTag {
+  id        String          @id @default(uuid())
+  campaignId String
+  campaign  Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  name      String
+  lookupKey String
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  taggings  EntityTagging[]
+
+  @@unique([campaignId, lookupKey])
+  @@index([campaignId])
+  @@map("entity_tag")
+}
+
+model EntityTagging {
+  id        String    @id @default(uuid())
+  entityId  String
+  entity    Entity    @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  tagId     String
+  tag       EntityTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@unique([entityId, tagId])
+  @@index([tagId])
+  @@map("entity_tagging")
+}
+
+model EntityLink {
+  id              String   @id @default(uuid())
+  campaignId      String
+  campaign        Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sourceEntityId  String
+  sourceEntity    Entity   @relation("EntityOutboundLinks", fields: [sourceEntityId], references: [id], onDelete: Cascade)
+  targetEntityId  String?
+  targetEntity    Entity?  @relation("EntityInboundLinks", fields: [targetEntityId], references: [id], onDelete: SetNull)
+  sourceFieldKey  String
+  targetText      String
+  targetLookupKey String
+  label           String?
+  isResolved      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([sourceEntityId, sourceFieldKey, targetLookupKey])
+  @@index([campaignId, targetLookupKey])
+  @@index([targetEntityId])
+  @@map("entity_link")
 }

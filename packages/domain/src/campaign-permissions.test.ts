@@ -3,10 +3,15 @@ import { describe, expect, it } from "vitest";
 import {
   campaignRoleToDatabaseRole,
   canCreateCampaignInWorkspace,
+  canEditCampaignEntities,
   canManageWorkspace,
   canPublishReveal,
+  canViewCampaignEntities,
   createCampaignInputSchema,
+  createEntityInputSchema,
   databaseRoleToCampaignRole,
+  normalizeEntityLookupKey,
+  parseWikiLinks,
   roleCan,
 } from ".";
 
@@ -21,7 +26,16 @@ describe("campaign role permissions", () => {
 
   it("keeps players out of private prep permissions", () => {
     expect(roleCan("player", "campaign:prep")).toBe(false);
+    expect(canViewCampaignEntities("player")).toBe(false);
+    expect(canEditCampaignEntities("player")).toBe(false);
     expect(canPublishReveal("player")).toBe(false);
+  });
+
+  it("allows owners and co-DMs to use private campaign entities", () => {
+    expect(canViewCampaignEntities("owner")).toBe(true);
+    expect(canEditCampaignEntities("owner")).toBe(true);
+    expect(canViewCampaignEntities("co-dm")).toBe(true);
+    expect(canEditCampaignEntities("co-dm")).toBe(true);
   });
 
   it("maps database roles at the domain boundary", () => {
@@ -52,5 +66,61 @@ describe("campaign role permissions", () => {
       name: "Harbor of Ash",
       systemKey: "system-agnostic",
     });
+  });
+
+  it("normalizes entity lookup keys for deterministic matching", () => {
+    expect(normalizeEntityLookupKey("  The   Brass  Gate ")).toBe("the brass gate");
+  });
+
+  it("parses wiki links with optional labels", () => {
+    expect(parseWikiLinks("Meet [[Captain Vale]] at [[Brass Gate|the gate]].")).toEqual([
+      {
+        lookupKey: "captain vale",
+        raw: "[[Captain Vale]]",
+        target: "Captain Vale",
+      },
+      {
+        label: "the gate",
+        lookupKey: "brass gate",
+        raw: "[[Brass Gate|the gate]]",
+        target: "Brass Gate",
+      },
+    ]);
+  });
+
+  it("validates entity inputs and rejects duplicate aliases", () => {
+    expect(
+      createEntityInputSchema.parse({
+        aliases: ["The Sage"],
+        campaignId: "2f6eb2f6-534d-49f7-821e-780d838ad4d2",
+        fields: [{ key: "role", value: "Oracle" }],
+        tags: ["npc", "seer"],
+        title: "Maribel Ash",
+        typeKey: "character",
+      }),
+    ).toMatchObject({
+      summary: "",
+      typeKey: "character",
+    });
+
+    expect(() =>
+      createEntityInputSchema.parse({
+        aliases: ["The Sage", "the  sage"],
+        campaignId: "2f6eb2f6-534d-49f7-821e-780d838ad4d2",
+        title: "Maribel Ash",
+        typeKey: "character",
+      }),
+    ).toThrow();
+  });
+
+  it("rejects aliases that duplicate the entity title", () => {
+    expect(() =>
+      createEntityInputSchema.parse({
+        aliases: ["maribel  ash"],
+        campaignId: "2f6eb2f6-534d-49f7-821e-780d838ad4d2",
+        title: "Maribel Ash",
+        typeKey: "character",
+      }),
+    ).toThrow();
   });
 });

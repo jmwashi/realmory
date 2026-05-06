@@ -21,7 +21,7 @@ It should help DMs:
 - Install reusable adventure modules, locations, NPCs, items, handouts, and full campaign templates.
 - Eventually use opt-in AI/OCR to generate or ingest campaign-aware material.
 
-System posture: **system-agnostic core**. Avoid depending on official D&D IP. Support configurable "system packs" for fields, terminology, stat blocks, dice notation, and session tooling.
+System posture: **system-flexible core with a D&D-style default experience**. Realmory should launch feeling natural for D&D/fantasy-d20 home campaigns, while keeping the engine portable through configurable system packs. The default pack should include table-operational concepts such as HP, AC/defense, initiative, conditions, senses, speeds, ability scores, saves, skills, resources, spellcasting, encounter role, loot, and scene readiness. Avoid depending on protected official D&D text or closed IP; use original labels, SRD/open-compatible terminology where appropriate, and user-entered/custom content.
 
 Public-goods posture: normal SaaS business, but with open documented export/content-pack formats, creator-friendly economics, portability, and possible community grants/bounties later. No crypto required.
 
@@ -73,8 +73,9 @@ Initial DM core loop:
 
 - Sign up/sign in.
 - Create campaign.
-- Choose or configure system pack.
+- Choose or configure system pack; default should be D&D/fantasy-d20 shaped.
 - Create linked entries: characters, locations, factions, items, lore, documents, notes, rules, sessions, scenes.
+- Track live campaign-operational details on entries: NPC/monster HP, conditions, current location, attitude, initiative notes, resources, secrets, hooks, scene readiness, and encounter relevance.
 - Use wiki-style links and search across campaign knowledge.
 - Prep a session with scenes, references, scratchpad, handouts, and combat/initiative support.
 - Reveal selected entity fields/blocks to players.
@@ -158,6 +159,8 @@ Entity model:
 - Built-in core types plus custom fields.
 - Avoid fully custom Notion-style database building in v1.
 - Preserve enough flexibility for system packs and marketplace content.
+- Built-in entity types must support campaign operation, not only worldbuilding. Characters/NPCs need run-at-table fields such as HP/current HP, AC/defense, conditions, role, location, attitude, initiative, stat notes, resources, and secrets. Locations need hazards, DCs, encounters, treasure, clues, and scene readiness. Items need owner, charges/uses, attunement/equivalent, value, rarity, and mechanical notes. Rules need trigger, ruling, source/provenance, and table-facing summary.
+- Default type templates should feel D&D/fantasy-d20-first while leaving room for non-D&D system packs to replace terminology and fields.
 
 Search/linking:
 
@@ -188,17 +191,20 @@ Standards:
 
 ## Current Repository State
 
-Updated May 6, 2026 after the UI/auth buildout session on `core/data-auth`.
+Updated May 6, 2026 after the core entities graph MVP on `core/entities-graph`.
 
 Current branch:
 
-- `core/data-auth`
+- `core/entities-graph`
 
 Committed scaffold/base history:
 
 - `10efdf4` - `Initialize monorepo scaffolding`
 - `d970a27` - `Treat Next env declarations as generated`
 - `7298e8c` - `Update build brief handoff`
+- `ad591ab` - `Add core data-auth with Prisma, auth, and web flows`
+- `a94a027` - `Add topbar, theme toggle, user menu, settings`
+- `cdc1a63` - `Add landing page polish and update build brief`
 
 Important local-only files and artifacts:
 
@@ -206,6 +212,7 @@ Important local-only files and artifacts:
 - `.tools/` is ignored and currently contains a portable Node.js `v22.22.2` runtime used by this Codex shell because the inherited PATH did not expose Node/pnpm.
 - `packages/db/src/generated/` is ignored Prisma generated client output.
 - `apps/web/next-env.d.ts`, `node_modules`, `.next`, `.turbo`, and `*.tsbuildinfo` are ignored/generated.
+- `apps/web/test-results/` is ignored Playwright generated output.
 
 Scaffold now in place:
 
@@ -308,7 +315,7 @@ Files modified in `a94a027`:
 
 Verified: `pnpm lint`, `pnpm typecheck`, and `pnpm build` all pass clean after `a94a027`.
 
-Landing page polish (uncommitted, May 6, 2026):
+Landing page polish committed in `cdc1a63`:
 
 - Added `framer-motion` (^12.38.0) and `lucide-react` (^1.14.0) dependencies.
 - Cinzel display font loaded via `next/font/google` with CSS variable `--font-display`, applied to `<html>` element.
@@ -319,7 +326,7 @@ Landing page polish (uncommitted, May 6, 2026):
 - New theme variables: `--hero-glow-1`, `--hero-glow-2`, `--section-divider`, `--dot-grid-color` in both dark and light themes.
 - `StaggerItem` renders `<motion.article>` with `data-tone` attribute for existing tone-based color styling.
 
-Web app routes after buildout:
+Legacy web app routes before entities graph (superseded):
 
 - `/ ` — Public landing page (static).
 - `/sign-in` — Auth sign-in (dynamic).
@@ -329,16 +336,37 @@ Web app routes after buildout:
 - `/campaigns/[campaignId]` — Campaign detail (dynamic, protected, membership-gated).
 - `/api/auth/[...all]` — Better Auth catch-all API.
 
-Next branch to start:
+Current web app routes after entities graph:
 
-- `core/entities-graph`
+- `/ ` - Public landing page (static).
+- `/sign-in` - Auth sign-in (dynamic).
+- `/sign-up` - Auth sign-up (dynamic).
+- `/app` - Campaign dashboard (dynamic, protected).
+- `/app/settings` - Profile and password settings (dynamic, protected).
+- `/campaigns/[campaignId]` - Campaign entity library / world index (dynamic, protected, membership-gated).
+- `/campaigns/[campaignId]/entities/new` - Create campaign entity.
+- `/campaigns/[campaignId]/entities/[entityId]` - Entity detail with fields, aliases, tags, outbound links, backlinks, unresolved links, and private DM notes.
+- `/campaigns/[campaignId]/entities/[entityId]/edit` - Edit campaign entity.
+- `/api/auth/[...all]` - Better Auth catch-all API.
+
+Core entities graph MVP completed on `core/entities-graph`:
+
+- Added Prisma models and migration for `EntityType`, `Entity`, `EntityField`, `EntityAlias`, `EntityTag`, `EntityTagging`, and `EntityLink`.
+- Added campaign-scoped core entity types: Character, Location, Faction, Item, Lore, Document, Rule, Note.
+- Added domain validation, entity permissions, title/alias/tag normalization, and deterministic wiki-link parsing for `[[Target]]` and `[[Target|label]]`.
+- Added permission-aware repository APIs for type listing, entity list/search/detail/create/update/archive, backlinks, unresolved links, and core type seeding.
+- Campaign pages now provide a usable DM-facing entity library, create/edit forms, detail views, aliases, tags, search, wiki links, backlinks, unresolved-link surfacing, and private DM notes.
+- Existing auth form submit path was made hydration-safe after Playwright exposed a stale pre-hydration submit bug.
+- Playwright smoke now covers email sign-up, campaign creation, entity creation, wiki-link editing, unresolved-link display, and backlink navigation.
 
 Recommended next work:
 
-- Commit the current uncommitted landing page polish (motion, icons, display font).
-- Run the Playwright smoke against the live local Postgres.
-- Start `core/entities-graph`: add entity model, entity types/templates, fields/blocks, aliases/tags, deterministic wiki links, backlinks, unresolved-link handling, search repository APIs, and permission-aware server routes/actions.
-- Keep visibility/reveal, session cockpit, content packs, commerce, and AI out of the next branch except where small schema placeholders are required.
+- Start `core/dnd-operational-templates`: upgrade the entity templates from lightweight worldbuilding fields into D&D/fantasy-d20 operational sheets for running sessions.
+- Add default fields for Character/NPC/monster run state: HP/max HP/temp HP, AC/defense, initiative modifier, conditions, speed, senses, saves/skills shorthand, resources, spellcasting notes, encounter role, current location, attitude, secrets, hooks, and DM tactics.
+- Add Location/Scene readiness fields: hazards, DCs/checks, encounters, treasure, clues, boxed/player-facing description, secrets, arrival state, and prep status.
+- Add Item operational fields: owner, rarity, value, charges/uses, attunement/equivalent, mechanical effect summary, identify/reveal state, and linked handout.
+- Add a campaign operation layer next: sessions, scenes, encounter roster, initiative/combat state, dice notation, scratchpad, and quick reference panels that pull from entities.
+- Keep commerce, content packs, and AI out of the immediate next branch except where data shape needs to remain compatible.
 
 ## Branch And Commit Plan
 
@@ -353,23 +381,27 @@ Build in logical branches and commits:
 3. `core/entities-graph`
    - Add entity model, custom fields, wiki links, backlinks, search, tags, aliases.
 
-4. `core/player-visibility`
-   - Add campaign invites, free player accounts, entity/field visibility, player portal.
+4. `core/dnd-operational-templates`
+   - Expand default entity templates into D&D/fantasy-d20 operational sheets for characters/NPCs/monsters, locations/scenes, items, factions, lore, rules, and notes. Add run-state fields such as HP, AC/defense, conditions, resources, initiative notes, hazards, DCs, treasure, clues, and scene readiness.
 
 5. `core/session-cockpit`
-   - Add sessions, scenes, scratchpad, references, initiative/combat scaffolding, dice roller.
+   - Add sessions, scenes, scratchpad, references, initiative/combat scaffolding, dice roller, encounter roster, and quick operational panels that draw from entity run-state.
 
-6. `core/content-packs`
+6. `core/player-visibility`
+   - Add campaign invites, free player accounts, entity/field visibility, player portal.
+
+7. `core/content-packs`
    - Add pack schema, validation, import/export, install mappings, provenance/license metadata.
 
-7. `commerce/subscriptions-packs`
+8. `commerce/subscriptions-packs`
    - Add Stripe subscriptions, free/pro entitlements, paid pack purchases, official/curated pack library.
 
-8. `ops/production-hardening`
+9. `ops/production-hardening`
    - Add backups/export jobs, observability, rate limits, audit logs, security review, Playwright coverage.
 
-9. `future/ai-ready-context`
-   - Add context-selection abstractions, visibility-safe text extraction, audit logs, provider adapter boundaries, but no AI generation until explicitly scoped.
+10. `future/ai-ready-context`
+
+- Add context-selection abstractions, visibility-safe text extraction, audit logs, provider adapter boundaries, but no AI generation until explicitly scoped.
 
 ## Assumptions
 
@@ -380,4 +412,4 @@ Build in logical branches and commits:
 - Players are free.
 - Store launches as official/curated packs, not fully open marketplace.
 - AI is deferred but architected for opt-in context later.
-- System-agnostic and IP-safe by default.
+- Default experience is D&D/fantasy-d20 shaped, while the architecture remains system-flexible and IP-safe.

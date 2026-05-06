@@ -27,7 +27,11 @@ export function AppTopbar({ navItems = [], userEmail, userName }: AppTopbarProps
 
       <nav aria-label="Primary navigation" className="main-nav">
         {navItems.map((item) => (
-          <Link aria-current={item.current ? "page" : undefined} href={item.href} key={item.href + item.label}>
+          <Link
+            aria-current={item.current ? "page" : undefined}
+            href={item.href}
+            key={item.href + item.label}
+          >
             {item.label}
           </Link>
         ))}

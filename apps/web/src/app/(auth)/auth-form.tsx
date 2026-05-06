@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { EnabledSocialProvider } from "@realmory/auth";
+import type { FormEvent } from "react";
 
 type AuthMode = "sign-in" | "sign-up";
 
@@ -38,14 +39,22 @@ export function AuthForm({ mode, socialProviders }: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
+  const [isHydrated, setIsHydrated] = useState(false);
   const [isPending, setIsPending] = useState(false);
 
   const callbackURL = searchParams.get("callbackURL") ?? "/app";
+  const isDisabled = isPending || !isHydrated;
 
-  async function submitAuthForm(formData: FormData) {
+  useEffect(() => {
+    setIsHydrated(true);
+  }, []);
+
+  async function submitAuthForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setError(null);
     setIsPending(true);
 
+    const formData = new FormData(event.currentTarget);
     const body =
       mode === "sign-up"
         ? {
@@ -128,7 +137,7 @@ export function AuthForm({ mode, socialProviders }: AuthFormProps) {
           {socialProviders.map((provider) => (
             <button
               className="realmory-button realmory-button--secondary full-width-button"
-              disabled={isPending}
+              disabled={isDisabled}
               key={provider.id}
               onClick={() => void signInWithSocial(provider.id)}
               type="button"
@@ -139,7 +148,7 @@ export function AuthForm({ mode, socialProviders }: AuthFormProps) {
         </div>
       ) : null}
 
-      <form action={submitAuthForm} className="auth-form">
+      <form className="auth-form" onSubmit={(event) => void submitAuthForm(event)}>
         {mode === "sign-up" ? (
           <label>
             <span>Name</span>
@@ -171,7 +180,7 @@ export function AuthForm({ mode, socialProviders }: AuthFormProps) {
 
         <button
           className="realmory-button realmory-button--primary full-width-button"
-          disabled={isPending}
+          disabled={isDisabled}
           type="submit"
         >
           {isPending ? "One moment..." : copy.action}

@@ -12,7 +12,9 @@ type SettingsFormProps = {
 export function SettingsForm({ currentEmail, currentName }: SettingsFormProps) {
   const [name, setName] = useState(currentName);
   const [nameStatus, setNameStatus] = useState<"idle" | "saved" | "saving">("idle");
-  const [passwordStatus, setPasswordStatus] = useState<"error" | "idle" | "saved" | "saving">("idle");
+  const [passwordStatus, setPasswordStatus] = useState<"error" | "idle" | "saved" | "saving">(
+    "idle",
+  );
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
   async function handleNameSubmit(e: React.FormEvent) {
@@ -66,7 +68,11 @@ export function SettingsForm({ currentEmail, currentName }: SettingsFormProps) {
             disabled={nameStatus === "saving"}
             type="submit"
           >
-            {nameStatus === "saving" ? "Saving..." : nameStatus === "saved" ? "Saved" : "Update profile"}
+            {nameStatus === "saving"
+              ? "Saving..."
+              : nameStatus === "saved"
+                ? "Saved"
+                : "Update profile"}
           </button>
         </form>
       </div>
@@ -77,11 +83,23 @@ export function SettingsForm({ currentEmail, currentName }: SettingsFormProps) {
         <form className="auth-form" onSubmit={(e) => void handlePasswordSubmit(e)}>
           <label>
             <span>Current password</span>
-            <input autoComplete="current-password" minLength={8} name="currentPassword" required type="password" />
+            <input
+              autoComplete="current-password"
+              minLength={8}
+              name="currentPassword"
+              required
+              type="password"
+            />
           </label>
           <label>
             <span>New password</span>
-            <input autoComplete="new-password" minLength={8} name="newPassword" required type="password" />
+            <input
+              autoComplete="new-password"
+              minLength={8}
+              name="newPassword"
+              required
+              type="password"
+            />
           </label>
           {passwordError ? (
             <p aria-live="polite" className="form-error">
