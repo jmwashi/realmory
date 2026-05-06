@@ -1,0 +1,29 @@
+PLAN.md
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Framework and build output
+.next/
+out/
+dist/
+build/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Hosting and tooling state
+.vercel/
+.netlify/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
