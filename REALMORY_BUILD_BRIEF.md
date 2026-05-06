@@ -188,7 +188,7 @@ Standards:
 
 ## Current Repository State
 
-Updated May 6, 2026 after the local `core/data-auth` implementation pass.
+Updated May 6, 2026 after the UI/auth buildout session on `core/data-auth`.
 
 Current branch:
 
@@ -221,7 +221,7 @@ Scaffold now in place:
 - Root ESLint flat config, Prettier config, strict TypeScript config, `.editorconfig`, `.env.example`, `.npmrc`, `pnpm-lock.yaml`, and GitHub Actions CI.
 - `REALMORY_BUILD_BRIEF.md` is now the tracked project source of truth for future chat handoff.
 
-Core data/auth work implemented locally but not yet committed:
+Core data/auth work committed in `ad591ab`:
 
 - Prisma 7/PostgreSQL schema, SQL migration, seed script, singleton client, and workspace/campaign repository helpers in `packages/db`.
 - Docker Compose local Postgres service matching `.env.example`.
@@ -246,14 +246,77 @@ Verified commands:
 Verification caveats:
 
 - DB integration tests are present but skipped locally when `DATABASE_URL` is absent.
-- Docker/Postgres were not available in this shell (`docker`, `postgres`, `initdb`, and `pg_ctl` were not found; localhost port `5432` was closed), so the Playwright browser smoke was listed but not run against a live local database.
+- PostgreSQL is now running locally (native Windows install, not Docker). Migrations and seed have been applied successfully.
+- Playwright browser smoke has been listed but not yet run against the live local database.
 - Git commands may show a warning about `C:\Users\jmwas/.config/git/ignore` permission being denied; this has not blocked repository work.
 
 Local development notes:
 
 - If this shell cannot find Node/pnpm, prepend `.tools/node-v22.22.2-win-x64` to PATH before running quality commands.
-- Where Docker is available, use `pnpm db:start`, then `pnpm db:deploy`, then `pnpm dev`.
 - OAuth provider env vars are optional complete pairs: `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` and `DISCORD_CLIENT_ID`/`DISCORD_CLIENT_SECRET`.
+
+Local environment setup (verified May 6, 2026):
+
+- Hardware virtualization is not enabled on the dev machine, so Docker Desktop cannot run. PostgreSQL is installed natively on Windows via `winget install PostgreSQL.PostgreSQL.16` instead of the Docker Compose service.
+- PostgreSQL 16 runs as a Windows service on port `5432` with superuser `postgres` / password `postgres`.
+- The `realmory` database user and database were created manually: `CREATE USER realmory WITH PASSWORD 'realmory' CREATEDB; CREATE DATABASE realmory OWNER realmory;`. The `CREATEDB` grant is required for Prisma's shadow database during `prisma migrate dev`.
+- pnpm is enabled via Corepack: `corepack enable && corepack prepare pnpm@10.33.3 --activate`.
+- `.env.local` lives at the repo root and is copied to `apps/web/.env.local` because Next.js only loads `.env.local` from its own app directory, not the monorepo root. Both files have the same content.
+- The seed script (`packages/db/prisma/seed.ts`) uses `.then()/.catch()` instead of top-level `await` for tsx CJS compatibility.
+- The seed script requires `DATABASE_URL` to be set explicitly when run outside Next.js: `DATABASE_URL="postgresql://realmory:realmory@localhost:5432/realmory" pnpm db:seed`.
+
+Local dev quickstart (without Docker):
+
+```bash
+pnpm install
+# PostgreSQL should already be running as a Windows service
+pnpm db:generate
+pnpm db:migrate          # or: pnpm --filter @realmory/db exec prisma migrate deploy
+DATABASE_URL="postgresql://realmory:realmory@localhost:5432/realmory" pnpm db:seed
+pnpm dev                 # http://localhost:3000
+```
+
+UI/auth buildout (uncommitted, May 6, 2026):
+
+- Dark+warm theme system with light/dark toggle (dark default). CSS variables defined in `:root`/`[data-theme="dark"]` and `[data-theme="light"]` blocks in `globals.css`. Theme preference persisted via `localStorage("realmory-theme")`. Inline `<script>` in root layout prevents flash of wrong theme.
+- Evocative RPG-appropriate copy replaces corporate SaaS language across all pages. Auth forms: "Welcome back, Game Master" / "Claim your table." Landing: "Your table, remembered." Dashboard: "Begin a new campaign." Campaign detail: "This is your campaign's command table."
+- Sign-out + user menu: `UserMenu` client component with avatar initials, dropdown with Settings link and sign-out. Sign-out calls Better Auth client `signOut()`. Close on outside click and Escape key.
+- Shared `AppTopbar` server component replaces duplicated topbar markup. Renders brand, nav items, `ThemeToggle`, and `UserMenu`. Used by dashboard, campaign detail, and settings pages.
+- Settings/profile page at `/app/settings`: display name update via `authClient.updateUser()`, password change via `authClient.changePassword()`, email shown read-only. Status feedback (saving/saved/error).
+- Campaign dashboard polish: role badges (owner/co-dm/player with color-coded amber/plum/teal), system key, workspace name, relative time on campaign cards. Empty state when no campaigns exist.
+- Landing page redesign: atmospheric hero ("Your table, remembered"), feature signal cards (Session Prep, Private Canon, Player Reveals), sidebar panels (What you get, A world that grows). Simplified nav with sign-in/sign-up CTAs.
+- Campaign detail page: signal cards with tone colors (Session Prep, Access & Roles, System Foundation), "Coming soon" sidebar replacing "Next branch" with evocative entity/graph descriptions.
+
+New files created:
+
+- `apps/web/src/lib/auth-client.ts` — Better Auth client for signOut/updateUser/changePassword.
+- `apps/web/src/app/app/theme-toggle.tsx` — Client component for dark/light toggle with localStorage.
+- `apps/web/src/app/app/user-menu.tsx` — Client component for avatar dropdown with settings + sign out.
+- `apps/web/src/app/app/app-topbar.tsx` — Server component for shared topbar across protected pages.
+- `apps/web/src/app/app/settings/page.tsx` — Server component settings page shell.
+- `apps/web/src/app/app/settings/settings-form.tsx` — Client component for profile/password forms.
+
+Modified files:
+
+- `apps/web/src/app/globals.css` — Full dark/light theme variable system, new CSS classes for user menu, theme toggle, settings, empty state, role badges, campaign card meta.
+- `apps/web/src/app/layout.tsx` — Dark color scheme, updated metadata, inline theme initialization script with `suppressHydrationWarning`.
+- `apps/web/src/app/(auth)/auth-form.tsx` — Copy overhaul (evocative RPG tone).
+- `apps/web/src/app/page.tsx` — Full landing page content rewrite.
+- `apps/web/src/app/app/page.tsx` — AppTopbar integration, campaign cards with role badges, empty state, copy overhaul.
+- `apps/web/src/app/campaigns/[campaignId]/page.tsx` — AppTopbar integration, signal card tones, copy overhaul.
+- `packages/db/prisma/seed.ts` — Top-level await replaced with `.then()/.catch()` for tsx CJS compatibility.
+
+Verified: `pnpm lint`, `pnpm typecheck`, and `pnpm build` all pass clean.
+
+Web app routes after buildout:
+
+- `/ ` — Public landing page (static).
+- `/sign-in` — Auth sign-in (dynamic).
+- `/sign-up` — Auth sign-up (dynamic).
+- `/app` — Campaign dashboard (dynamic, protected).
+- `/app/settings` — Profile and password settings (dynamic, protected).
+- `/campaigns/[campaignId]` — Campaign detail (dynamic, protected, membership-gated).
+- `/api/auth/[...all]` — Better Auth catch-all API.
 
 Next branch to start:
 
@@ -261,8 +324,8 @@ Next branch to start:
 
 Recommended next work:
 
-- Review and commit the current uncommitted `core/data-auth` changes first.
-- Run migrations, DB integration tests, and the Playwright smoke against a real local Postgres or in CI.
+- Review and commit the current uncommitted `core/data-auth` changes (data+auth+UI buildout).
+- Run the Playwright smoke against the live local Postgres.
 - Start `core/entities-graph`: add entity model, entity types/templates, fields/blocks, aliases/tags, deterministic wiki links, backlinks, unresolved-link handling, search repository APIs, and permission-aware server routes/actions.
 - Keep visibility/reveal, session cockpit, content packs, commerce, and AI out of the next branch except where small schema placeholders are required.
 

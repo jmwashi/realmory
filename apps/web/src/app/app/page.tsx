@@ -4,8 +4,43 @@ import Link from "next/link";
 import { requireCurrentSession } from "@/lib/auth";
 
 import { createFirstCampaignAction } from "./actions";
+import { AppTopbar } from "./app-topbar";
 
 export const dynamic = "force-dynamic";
+
+function formatRelativeTime(date: Date): string {
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+  if (diffDays === 0) return "today";
+  if (diffDays === 1) return "yesterday";
+  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)} weeks ago`;
+  return `${Math.floor(diffDays / 30)} months ago`;
+}
+
+function roleBadgeClass(role: string): string {
+  switch (role) {
+    case "OWNER":
+      return "role-badge role-badge--owner";
+    case "CO_DM":
+      return "role-badge role-badge--co-dm";
+    default:
+      return "role-badge role-badge--player";
+  }
+}
+
+function roleLabel(role: string): string {
+  switch (role) {
+    case "OWNER":
+      return "Owner";
+    case "CO_DM":
+      return "Co-DM";
+    default:
+      return "Player";
+  }
+}
 
 export default async function AppPage() {
   const session = await requireCurrentSession();
@@ -13,32 +48,19 @@ export default async function AppPage() {
 
   return (
     <main className="app-shell">
-      <header className="topbar">
-        <Link aria-label="Realmory home" className="brand" href="/app">
-          <span aria-hidden="true" className="brand-mark">
-            R
-          </span>
-          <span>Realmory</span>
-        </Link>
-
-        <nav aria-label="Primary navigation" className="main-nav">
-          <Link aria-current="page" href="/app">
-            Campaigns
-          </Link>
-          <Link href="/app">Library</Link>
-          <Link href="/app">Players</Link>
-        </nav>
-
-        <span className="user-chip">{session.user.email}</span>
-      </header>
+      <AppTopbar
+        navItems={[{ current: true, href: "/app", label: "Campaigns" }]}
+        userEmail={session.user.email}
+        userName={session.user.name}
+      />
 
       <section className="panel command-panel setup-panel">
         <div>
-          <p className="section-title">Campaign workspace</p>
-          <h1 className="hero-title">Start your table memory.</h1>
+          <p className="section-title">Your table</p>
+          <h1 className="hero-title">Begin a new campaign.</h1>
           <p className="hero-copy">
-            Create the first workspace and campaign. Realmory will keep the workspace, campaign, and
-            owner membership together as one transaction.
+            Every great campaign starts with a name and a place to keep it. Realmory handles the workspace &mdash; you
+            bring the world.
           </p>
         </div>
 
@@ -46,7 +68,7 @@ export default async function AppPage() {
           <label>
             <span>Workspace name</span>
             <input
-              defaultValue={`${session.user.name || "My"}'s Table`}
+              defaultValue={`${session.user.name || "My"}'s Realm`}
               name="workspaceName"
               required
               type="text"
@@ -55,13 +77,7 @@ export default async function AppPage() {
 
           <label>
             <span>Campaign name</span>
-            <input
-              autoFocus
-              defaultValue="Harbor of Ash"
-              name="campaignName"
-              required
-              type="text"
-            />
+            <input autoFocus name="campaignName" placeholder="e.g. The Shattered Coast" required type="text" />
           </label>
 
           <button className="realmory-button realmory-button--primary" type="submit">
@@ -73,22 +89,34 @@ export default async function AppPage() {
       {campaigns.length > 0 ? (
         <section aria-labelledby="campaign-list-title" className="campaign-list">
           <p className="section-title" id="campaign-list-title">
-            Existing campaigns
+            Your campaigns
           </p>
           <div className="campaign-grid">
-            {campaigns.map((campaign) => (
-              <Link
-                className="campaign-card"
-                href={`/campaigns/${campaign.campaignId}`}
-                key={campaign.campaignId}
-              >
-                <strong>{campaign.campaignName}</strong>
-                <span>{campaign.workspaceName}</span>
+            {campaigns.map((c) => (
+              <Link className="campaign-card" href={`/campaigns/${c.campaignId}`} key={c.campaignId}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <strong>{c.campaignName}</strong>
+                  <span className={roleBadgeClass(c.memberRole)}>{roleLabel(c.memberRole)}</span>
+                </div>
+                <span className="campaign-card-system">{c.systemKey}</span>
+                <span className="campaign-card-meta">
+                  <span>{c.workspaceName}</span>
+                  <span>&middot;</span>
+                  <span>Updated {formatRelativeTime(c.updatedAt)}</span>
+                </span>
               </Link>
             ))}
           </div>
         </section>
-      ) : null}
+      ) : (
+        <section className="empty-state">
+          <p className="empty-state-title">No campaigns yet</p>
+          <p className="empty-state-copy">
+            Every world needs a first page. Create a campaign above and start building the realm your players will
+            remember.
+          </p>
+        </section>
+      )}
     </main>
   );
 }

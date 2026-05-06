@@ -5,12 +5,12 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Realmory",
-  description: "Campaign memory and live operations for tabletop RPG game masters.",
+  description: "Session prep, campaign memory, and live table tools for tabletop RPG game masters.",
 };
 
 export const viewport: Viewport = {
-  colorScheme: "light",
-  themeColor: "#f7f4ed",
+  colorScheme: "dark light",
+  themeColor: "#1a1816",
 };
 
 type RootLayoutProps = {
@@ -19,7 +19,14 @@ type RootLayoutProps = {
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("realmory-theme");document.documentElement.setAttribute("data-theme",t==="light"?"light":"dark")}catch(e){}})()`,
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

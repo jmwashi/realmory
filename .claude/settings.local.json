@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls /c/Users/jmwas/Projects/js/realmory/node_modules/.pnpm/better-auth*/node_modules/better-auth/client/)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm build)",
+      "Bash(pnpm dev)"
+    ]
+  }
+}

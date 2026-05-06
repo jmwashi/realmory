@@ -1,22 +1,27 @@
-import { databaseRoleToCampaignRole, roleCan } from "@realmory/domain";
 import { getCampaignForUser } from "@realmory/db";
+import { databaseRoleToCampaignRole, roleCan } from "@realmory/domain";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireCurrentSession } from "@/lib/auth";
 
+import { AppTopbar } from "../../app/app-topbar";
+
 const commandSignals = [
   {
-    copy: "Session prep is ready to grow into scenes, handouts, and live table tools.",
-    title: "Prep Surface",
+    copy: "Outline tonight's scenes, stage NPC cues, and line up your encounter notes.",
+    title: "Session Prep",
+    tone: "amber",
   },
   {
-    copy: "Owner and co-DM roles can publish reveals; player visibility comes next.",
-    title: "Permission Core",
+    copy: "Owner and co-DM permissions are live. Invite players when you are ready.",
+    title: "Access & Roles",
+    tone: "plum",
   },
   {
-    copy: "The system key is stored now so future system packs can shape fields and tools.",
-    title: "System-Agnostic Base",
+    copy: "Your system key is set. Future tools and packs will shape themselves to it.",
+    title: "System Foundation",
+    tone: "coral",
   },
 ] as const;
 
@@ -44,24 +49,14 @@ export default async function CampaignPage({ params }: CampaignPageProps) {
 
   return (
     <main className="app-shell">
-      <header className="topbar">
-        <Link aria-label="Realmory campaigns" className="brand" href="/app">
-          <span aria-hidden="true" className="brand-mark">
-            R
-          </span>
-          <span>Realmory</span>
-        </Link>
-
-        <nav aria-label="Primary navigation" className="main-nav">
-          <Link href="/app">Campaigns</Link>
-          <Link aria-current="page" href={`/campaigns/${campaign.campaignId}`}>
-            Command
-          </Link>
-          <Link href={`/campaigns/${campaign.campaignId}`}>Players</Link>
-        </nav>
-
-        <span className="user-chip">{role}</span>
-      </header>
+      <AppTopbar
+        navItems={[
+          { href: "/app", label: "Campaigns" },
+          { current: true, href: `/campaigns/${campaign.campaignId}`, label: campaign.campaignName },
+        ]}
+        userEmail={session.user.email}
+        userName={session.user.name}
+      />
 
       <div className="workspace">
         <section aria-labelledby="campaign-title" className="panel command-panel">
@@ -70,22 +65,19 @@ export default async function CampaignPage({ params }: CampaignPageProps) {
             {campaign.campaignName}
           </h1>
           <p className="hero-copy">
-            The first persisted command view is live. Auth, campaign membership, and workspace
-            ownership now gate this screen before entity work begins.
+            This is your campaign&rsquo;s command table. Session prep, world state, and player reveals will grow from
+            here.
           </p>
 
           <div className="hero-actions">
             <Link className="realmory-button realmory-button--primary" href="/app">
               Back to campaigns
             </Link>
-            <button className="realmory-button realmory-button--secondary" type="button">
-              Import pack
-            </button>
           </div>
 
-          <div aria-label="Command readiness" className="session-board">
+          <div aria-label="Campaign readiness" className="session-board">
             {commandSignals.map((signal) => (
-              <article className="signal" key={signal.title}>
+              <article className="signal" data-tone={signal.tone} key={signal.title}>
                 <strong>{signal.title}</strong>
                 <p>{signal.copy}</p>
               </article>
@@ -102,9 +94,7 @@ export default async function CampaignPage({ params }: CampaignPageProps) {
                   <strong>Current role</strong>
                   <span>{role}</span>
                 </div>
-                <span className="status">
-                  {roleCan(role, "campaign:manage") ? "Manage" : "Member"}
-                </span>
+                <span className="status">{roleCan(role, "campaign:manage") ? "Manage" : "Member"}</span>
               </div>
               <div className="list-row">
                 <div>
@@ -117,15 +107,15 @@ export default async function CampaignPage({ params }: CampaignPageProps) {
           </section>
 
           <section className="panel compact-panel">
-            <p className="section-title">Next branch</p>
+            <p className="section-title">Coming soon</p>
             <div className="map-grid">
               <div className="map-cell">
-                <strong>Entities</strong>
-                <span>Characters, locations, factions, items, lore, and notes.</span>
+                <strong>Campaign Entities</strong>
+                <span>Characters, locations, factions, and every thread in your world.</span>
               </div>
               <div className="map-cell">
-                <strong>Graph</strong>
-                <span>Wiki links, backlinks, aliases, and unresolved mentions.</span>
+                <strong>The Web</strong>
+                <span>Links between entries, backlinks, mentions, and the connections you haven&rsquo;t made yet.</span>
               </div>
             </div>
           </section>

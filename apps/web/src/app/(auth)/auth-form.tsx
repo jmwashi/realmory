@@ -14,22 +14,22 @@ type AuthFormProps = {
 
 const authCopy = {
   "sign-in": {
-    action: "Sign in",
+    action: "Enter the realm",
     endpoint: "/api/auth/sign-in/email",
     footerAction: "Create an account",
     footerHref: "/sign-up",
-    footerLead: "New to Realmory?",
-    heading: "Sign in to Realmory",
-    subheading: "Return to your campaign command center.",
+    footerLead: "First time at the table?",
+    heading: "Welcome back, Game Master",
+    subheading: "Your campaigns are waiting where you left them.",
   },
   "sign-up": {
-    action: "Create account",
+    action: "Claim your table",
     endpoint: "/api/auth/sign-up/email",
     footerAction: "Sign in",
     footerHref: "/sign-in",
     footerLead: "Already have an account?",
-    heading: "Create your Realmory account",
-    subheading: "Start the campaign memory layer for your table.",
+    heading: "Claim your table",
+    subheading: "Set up your corner of the realm. All your worlds start here.",
   },
 } as const;
 
@@ -116,7 +116,7 @@ export function AuthForm({ mode, socialProviders }: AuthFormProps) {
   return (
     <section aria-labelledby={`${mode}-title`} className="auth-card">
       <div>
-        <p className="section-title">Realmory account</p>
+        <p className="section-title">Realmory</p>
         <h1 className="auth-title" id={`${mode}-title`}>
           {copy.heading}
         </h1>
@@ -174,7 +174,7 @@ export function AuthForm({ mode, socialProviders }: AuthFormProps) {
           disabled={isPending}
           type="submit"
         >
-          {isPending ? "Working..." : copy.action}
+          {isPending ? "One moment..." : copy.action}
         </button>
       </form>
 
