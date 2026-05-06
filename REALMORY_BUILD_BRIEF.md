@@ -205,6 +205,7 @@ Committed scaffold/base history:
 - `ad591ab` - `Add core data-auth with Prisma, auth, and web flows`
 - `a94a027` - `Add topbar, theme toggle, user menu, settings`
 - `cdc1a63` - `Add landing page polish and update build brief`
+- `0b29282` - `Add core entities graph`
 
 Important local-only files and artifacts:
 
