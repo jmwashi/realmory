@@ -1,4 +1,5 @@
-import { getCampaignForUser, listEntityTypesForCampaign } from "@realmory/db";
+import { getCampaignForUser, listEntitiesForUser, listEntityTypesForCampaign } from "@realmory/db";
+import { entityTypeKeySchema } from "@realmory/domain";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -12,12 +13,19 @@ type NewEntityPageProps = {
   params: Promise<{
     campaignId: string;
   }>;
+  searchParams?: Promise<{
+    title?: string;
+    type?: string;
+  }>;
 };
 
 export const dynamic = "force-dynamic";
 
-export default async function NewEntityPage({ params }: NewEntityPageProps) {
+export default async function NewEntityPage({ params, searchParams }: NewEntityPageProps) {
   const { campaignId } = await params;
+  const search = searchParams ? await searchParams : {};
+  const initialTypeKey = entityTypeKeySchema.safeParse(search.type).data;
+  const initialTitle = search.title?.trim() || undefined;
   const session = await requireCurrentSession();
   const campaign = await getCampaignForUser({
     campaignId,
@@ -28,10 +36,16 @@ export default async function NewEntityPage({ params }: NewEntityPageProps) {
     notFound();
   }
 
-  const entityTypes = await listEntityTypesForCampaign({
-    campaignId,
-    userId: session.user.id,
-  });
+  const [entityTypes, entityOptions] = await Promise.all([
+    listEntityTypesForCampaign({
+      campaignId,
+      userId: session.user.id,
+    }),
+    listEntitiesForUser({
+      campaignId,
+      userId: session.user.id,
+    }),
+  ]);
 
   return (
     <main className="app-shell">
@@ -63,7 +77,14 @@ export default async function NewEntityPage({ params }: NewEntityPageProps) {
           </Link>
         </div>
 
-        <EntityForm action={createEntityAction} campaignId={campaignId} entityTypes={entityTypes} />
+        <EntityForm
+          action={createEntityAction}
+          campaignId={campaignId}
+          entityOptions={entityOptions}
+          entityTypes={entityTypes}
+          initialTitle={initialTitle}
+          initialTypeKey={initialTypeKey}
+        />
       </section>
     </main>
   );

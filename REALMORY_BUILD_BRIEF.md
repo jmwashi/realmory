@@ -337,7 +337,7 @@ Legacy web app routes before entities graph (superseded):
 - `/campaigns/[campaignId]` — Campaign detail (dynamic, protected, membership-gated).
 - `/api/auth/[...all]` — Better Auth catch-all API.
 
-Current web app routes after entities graph:
+Current web app routes after entities graph and custom entity types:
 
 - `/ ` - Public landing page (static).
 - `/sign-in` - Auth sign-in (dynamic).
@@ -348,6 +348,8 @@ Current web app routes after entities graph:
 - `/campaigns/[campaignId]/entities/new` - Create campaign entity.
 - `/campaigns/[campaignId]/entities/[entityId]` - Entity detail with fields, aliases, tags, outbound links, backlinks, unresolved links, and private DM notes.
 - `/campaigns/[campaignId]/entities/[entityId]/edit` - Edit campaign entity.
+- `/campaigns/[campaignId]/entity-types/new` - Create custom entity type with field definitions.
+- `/campaigns/[campaignId]/entity-types/[entityTypeId]/edit` - Edit custom entity type (non-core types only).
 - `/api/auth/[...all]` - Better Auth catch-all API.
 
 Core entities graph MVP completed on `core/entities-graph`:
@@ -360,9 +362,28 @@ Core entities graph MVP completed on `core/entities-graph`:
 - Existing auth form submit path was made hydration-safe after Playwright exposed a stale pre-hydration submit bug.
 - Playwright smoke now covers email sign-up, campaign creation, entity creation, wiki-link editing, unresolved-link display, and backlink navigation.
 
+Custom entity types and wiki link improvements on `core/dnd-operational-templates`:
+
+- Widened `EntityTypeKey` from a closed 8-value union to `string`, introduced `CoreEntityTypeKey` for the hardcoded core types.
+- Added `isCore` boolean column to `EntityType` Prisma model (migration `20260506200000_add_entity_type_is_core`). Existing types set to `isCore = true`.
+- Added `slugifyEntityTypeName()` utility and Zod schemas for custom entity type create/update.
+- Added DB functions: `createCustomEntityType`, `updateCustomEntityType`, `deleteCustomEntityType`, `getEntityTypeForCampaign`, `getEntityPreview`.
+- Refactored `buildEntityFieldRows` and `prepareEntityFieldValues` to accept field definitions from the DB record instead of hardcoded core type lookup, enabling custom type fields.
+- Custom entity type CRUD: new/edit pages with dynamic field builder (label, key, kind, group, options for select types).
+- Campaign page sidebar shows "+" button for creating custom types, "custom" badge and edit link for non-core types.
+- Wiki link fix: `stripWikiLinks()` helper removes `[[...]]` syntax from entity card summaries to prevent nested `<a>` tags.
+- Hover entity preview cards: `WikiLinkWithPreview` client component fetches lightweight entity preview on 200ms hover delay, caches results client-side, shows floating card with type pill, title, summary snippet, and tags.
+
+New files created:
+- `apps/web/src/app/campaigns/[campaignId]/entity-types/entity-type-form.tsx` — Client component for custom entity type form with dynamic field builder.
+- `apps/web/src/app/campaigns/[campaignId]/entity-types/new/page.tsx` — Create custom entity type page.
+- `apps/web/src/app/campaigns/[campaignId]/entity-types/[entityTypeId]/edit/page.tsx` — Edit custom entity type page.
+- `apps/web/src/app/campaigns/[campaignId]/entities/wiki-link-preview.tsx` — Client component for hover preview cards on wiki links.
+- `packages/db/prisma/migrations/20260506200000_add_entity_type_is_core/migration.sql` — Migration adding `is_core` column.
+
 Recommended next work:
 
-- Start `core/dnd-operational-templates`: upgrade the entity templates from lightweight worldbuilding fields into D&D/fantasy-d20 operational sheets for running sessions.
+- Continue `core/dnd-operational-templates`: upgrade the entity templates from lightweight worldbuilding fields into D&D/fantasy-d20 operational sheets for running sessions.
 - Add default fields for Character/NPC/monster run state: HP/max HP/temp HP, AC/defense, initiative modifier, conditions, speed, senses, saves/skills shorthand, resources, spellcasting notes, encounter role, current location, attitude, secrets, hooks, and DM tactics.
 - Add Location/Scene readiness fields: hazards, DCs/checks, encounters, treasure, clues, boxed/player-facing description, secrets, arrival state, and prep status.
 - Add Item operational fields: owner, rarity, value, charges/uses, attunement/equivalent, mechanical effect summary, identify/reveal state, and linked handout.

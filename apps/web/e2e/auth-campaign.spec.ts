@@ -34,9 +34,32 @@ test.describe("email auth, campaign setup, and entities", () => {
     await page.getByLabel("Title").fill("Captain Vale");
     await page.getByLabel("Aliases").fill("The Captain");
     await page.getByLabel("Tags").fill("npc, harbor");
+    await page.getByLabel("Role", { exact: true }).selectOption("npc");
+    await page.getByLabel("Current HP").fill("18");
+    await page.getByLabel("Max HP").fill("24");
+    await page.getByLabel("AC").fill("15");
+    await page.getByLabel("Conditions").selectOption(["poisoned"]);
+    await page.getByLabel("Prep status").selectOption("ready");
     await page.getByRole("button", { name: "Create entity" }).click();
 
     await expect(page.getByRole("heading", { name: "Captain Vale" })).toBeVisible();
+    await expect(page.getByLabel("Current HP")).toHaveValue("18");
+    await expect(page.getByLabel("Conditions")).toHaveValues(["poisoned"]);
+
+    const hpField = page.locator(".entity-quick-field").filter({ hasText: "Current HP" });
+    await hpField.getByLabel("Current HP").fill("9");
+    await hpField.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByLabel("Current HP")).toHaveValue("9");
+
+    const conditionsField = page.locator(".entity-quick-field").filter({ hasText: "Conditions" });
+    await conditionsField.getByLabel("Conditions").selectOption(["prone"]);
+    await conditionsField.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByLabel("Conditions")).toHaveValues(["prone"]);
+
+    await page.getByRole("link", { name: "E2E Harbor" }).click();
+    await expect(page.getByRole("link", { name: /Captain Vale/ })).toContainText("HP 9/24");
+    await expect(page.getByRole("link", { name: /Captain Vale/ })).toContainText("Prone");
+    await page.getByRole("link", { name: /Captain Vale/ }).click();
 
     await page.getByRole("link", { name: "Edit" }).click();
     await page.getByLabel("Summary").fill("Meet her at [[Brass Gate]].");

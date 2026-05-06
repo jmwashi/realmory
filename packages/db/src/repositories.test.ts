@@ -14,6 +14,7 @@ import {
   listCampaignsForUser,
   resetPrismaClientForTests,
   searchEntitiesForUser,
+  updateEntityFieldForUser,
   updateEntityForUser,
   type RealmoryPrismaClient,
 } from ".";
@@ -121,10 +122,22 @@ describeWithDatabase("campaign repositories", () => {
       "rule",
       "note",
     ]);
-    expect(types.find((type) => type.key === "character")?.fields).toContainEqual({
-      key: "role",
-      label: "Role",
-    });
+    expect(types.find((type) => type.key === "character")?.fields).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          group: "identity",
+          key: "role",
+          kind: "select",
+          label: "Role",
+        }),
+        expect.objectContaining({
+          group: "combat",
+          key: "currentHp",
+          kind: "counter",
+          label: "Current HP",
+        }),
+      ]),
+    );
   });
 
   it("creates, updates, searches, and archives campaign entities", async () => {
@@ -148,12 +161,16 @@ describeWithDatabase("campaign repositories", () => {
 
     expect(created?.aliases).toEqual(["The Archivist"]);
     expect(created?.tags).toEqual(["Mystery", "NPC"]);
-    expect(created?.fields).toContainEqual({
-      key: "role",
-      label: "Role",
-      sortOrder: 0,
-      value: "Keeper of forbidden ledgers",
-    });
+    expect(created?.fields).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "role",
+          label: "Role",
+          sortOrder: 0,
+          value: "Keeper of forbidden ledgers",
+        }),
+      ]),
+    );
 
     await expect(
       searchEntitiesForUser({
@@ -191,6 +208,107 @@ describeWithDatabase("campaign repositories", () => {
         userId: owner.id,
       }),
     ).resolves.toHaveLength(0);
+  });
+
+  it("preserves numeric status and counter fields as portable values", async () => {
+    const owner = await createUser("ops-fields@example.test");
+    const { campaign } = await createWorkspaceWithCampaign({
+      campaignName: "Operational Fields",
+      ownerUserId: owner.id,
+      workspaceName: "Ops Table",
+    });
+
+    const created = await createEntityForUser({
+      campaignId: campaign.id,
+      fields: [
+        { key: "role", value: "NPC" },
+        { key: "currentHp", value: "18" },
+        { key: "maxHp", value: "24" },
+        { key: "conditions", value: "Poisoned, Prone" },
+        { key: "prepStatus", value: "Ready" },
+        { key: "relevantNextSession", value: "true" },
+      ],
+      title: "Ser Kessa Thorn",
+      typeKey: "character",
+      userId: owner.id,
+    });
+
+    expect(created?.fields).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: "role", kind: "select", value: "npc" }),
+        expect.objectContaining({ key: "currentHp", kind: "counter", value: "18" }),
+        expect.objectContaining({ key: "maxHp", kind: "number", value: "24" }),
+        expect.objectContaining({
+          key: "conditions",
+          kind: "multiselect",
+          value: "poisoned\nprone",
+        }),
+        expect.objectContaining({ key: "prepStatus", kind: "select", value: "ready" }),
+        expect.objectContaining({ key: "relevantNextSession", kind: "checkbox", value: "true" }),
+      ]),
+    );
+
+    const adjusted = await updateEntityFieldForUser({
+      campaignId: campaign.id,
+      delta: -5,
+      entityId: created?.id ?? "",
+      fieldKey: "currentHp",
+      userId: owner.id,
+    });
+
+    expect(adjusted?.fields).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "currentHp", value: "13" })]),
+    );
+
+    await updateEntityFieldForUser({
+      campaignId: campaign.id,
+      entityId: created?.id ?? "",
+      fieldKey: "conditions",
+      userId: owner.id,
+      value: "prone",
+    });
+
+    const updated = await getEntityForUser({
+      campaignId: campaign.id,
+      entityId: created?.id ?? "",
+      userId: owner.id,
+    });
+
+    expect(updated?.fields).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "conditions", value: "prone" })]),
+    );
+  });
+
+  it("creates portable wiki links for new relation field values", async () => {
+    const owner = await createUser("relation-fields@example.test");
+    const { campaign } = await createWorkspaceWithCampaign({
+      campaignName: "Relation Fields",
+      ownerUserId: owner.id,
+      workspaceName: "Relation Table",
+    });
+
+    const item = await createEntityForUser({
+      campaignId: campaign.id,
+      fields: [{ key: "owner", value: "Alyra Moss" }],
+      title: "Moonlit Compass",
+      typeKey: "item",
+      userId: owner.id,
+    });
+
+    expect(item?.fields).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "owner", value: "[[Alyra Moss]]" })]),
+    );
+
+    const relatedEntities = await listEntitiesForUser({
+      campaignId: campaign.id,
+      query: "Alyra",
+      userId: owner.id,
+    });
+
+    expect(relatedEntities.map((entity) => entity.title)).toContain("Alyra Moss");
+    expect(relatedEntities.find((entity) => entity.title === "Alyra Moss")?.type.key).toBe(
+      "character",
+    );
   });
 
   it("keeps entities isolated by campaign membership and private from players", async () => {

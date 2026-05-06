@@ -1,4 +1,5 @@
 import { listCampaignsForUser } from "@realmory/db";
+import { systemKeyPresets } from "@realmory/domain";
 import Link from "next/link";
 
 import { requireCurrentSession } from "@/lib/auth";
@@ -86,6 +87,29 @@ export default async function AppPage() {
             />
           </label>
 
+          <details className="setup-more-options">
+            <summary>More options</summary>
+            <label>
+              <span>Description</span>
+              <textarea
+                name="description"
+                placeholder="A sentence or two about your campaign world"
+                rows={3}
+              />
+            </label>
+
+            <label>
+              <span>System</span>
+              <select defaultValue="dnd-5e-compatible" name="systemKey">
+                {systemKeyPresets.map((preset) => (
+                  <option key={preset.value} value={preset.value}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </details>
+
           <button className="realmory-button realmory-button--primary" type="submit">
             Create campaign
           </button>
@@ -114,6 +138,9 @@ export default async function AppPage() {
                   <strong>{c.campaignName}</strong>
                   <span className={roleBadgeClass(c.memberRole)}>{roleLabel(c.memberRole)}</span>
                 </div>
+                {c.description ? (
+                  <span className="campaign-card-description">{c.description}</span>
+                ) : null}
                 <span className="campaign-card-system">{c.systemKey}</span>
                 <span className="campaign-card-meta">
                   <span>{c.workspaceName}</span>

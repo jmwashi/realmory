@@ -4,14 +4,22 @@ import {
   canViewCampaignEntities,
   coreEntityTypeDefinitions,
   createCampaignInputSchema,
+  createCustomEntityTypeInputSchema,
   createEntityInputSchema,
   createWorkspaceInputSchema,
   databaseRoleToCampaignRole,
+  entityFieldDefinitionsSchema,
   normalizeEntityLookupKey,
+  normalizeEntityFieldValue,
+  readEntityReferenceTarget,
   parseWikiLinks,
+  slugifyEntityTypeName,
+  updateCustomEntityTypeInputSchema,
   updateEntityInputSchema,
   type CreateEntityInput,
   type EntityFieldDefinition,
+  type EntityFieldControlType,
+  type EntityFieldGroupKey,
   type EntityTypeKey,
   type UpdateEntityInput,
 } from "@realmory/domain";
@@ -28,6 +36,7 @@ type PrismaExecutor = PrismaClient | Prisma.TransactionClient;
 
 export type CreateWorkspaceWithCampaignInput = {
   campaignName: string;
+  description?: string;
   ownerUserId: string;
   systemKey?: string;
   workspaceName: string;
@@ -37,6 +46,7 @@ export type CampaignSummary = {
   campaignId: string;
   campaignName: string;
   createdAt: Date;
+  description: string;
   memberRole: MembershipRole;
   systemKey: string;
   updatedAt: Date;
@@ -48,14 +58,25 @@ export type EntityTypeSummary = {
   description: string;
   fields: EntityFieldDefinition[];
   id: string;
-  key: EntityTypeKey;
+  isCore: boolean;
+  key: string;
   name: string;
 };
 
 export type EntityFieldSummary = {
+  allowCreate?: boolean | undefined;
+  defaultValue?: string | undefined;
+  description?: string | undefined;
+  group: EntityFieldGroupKey;
   key: string;
+  kind: EntityFieldControlType;
   label: string;
+  max?: number | undefined;
+  min?: number | undefined;
+  options?: EntityFieldDefinition["options"] | undefined;
+  referenceTypes?: EntityFieldDefinition["referenceTypes"] | undefined;
   sortOrder: number;
+  step?: number | undefined;
   value: string;
 };
 
@@ -70,15 +91,15 @@ export type EntitySummary = {
   title: string;
   type: {
     id: string;
-    key: EntityTypeKey;
+    key: string;
     name: string;
   };
+  fields: EntityFieldSummary[];
   updatedAt: Date;
 };
 
 export type EntityDetail = EntitySummary & {
   dmNotes: string;
-  fields: EntityFieldSummary[];
   outboundLinks: EntityGraphLink[];
 };
 
@@ -103,11 +124,20 @@ export type UpdateEntityForUserInput = UpdateEntityInput & {
   userId: string;
 };
 
+export type UpdateEntityFieldForUserInput = {
+  campaignId: string;
+  delta?: number | undefined;
+  entityId: string;
+  fieldKey: string;
+  userId: string;
+  value?: string | undefined;
+};
+
 const globalForPrisma = globalThis as unknown as {
   realmoryPrisma: PrismaClient | undefined;
 };
 
-const coreTypeOrder = new Map(
+const coreTypeOrder = new Map<string, number>(
   coreEntityTypeDefinitions.map((definition, index) => [definition.key, index]),
 );
 
@@ -181,6 +211,7 @@ export async function createWorkspaceWithCampaign(
     const campaign = await tx.campaign.create({
       data: {
         createdByUserId: input.ownerUserId,
+        description: input.description?.trim() ?? "",
         members: {
           create: {
             role: "OWNER",
@@ -214,6 +245,7 @@ export async function listCampaignsForUser(userId: string, prisma = getPrismaCli
       campaign: {
         select: {
           createdAt: true,
+          description: true,
           id: true,
           name: true,
           systemKey: true,
@@ -237,6 +269,7 @@ export async function listCampaignsForUser(userId: string, prisma = getPrismaCli
       campaignId: membership.campaign.id,
       campaignName: membership.campaign.name,
       createdAt: membership.campaign.createdAt,
+      description: membership.campaign.description,
       memberRole: membership.role,
       systemKey: membership.campaign.systemKey,
       updatedAt: membership.campaign.updatedAt,
@@ -259,6 +292,7 @@ export async function getCampaignForUser(
       campaign: {
         select: {
           createdAt: true,
+          description: true,
           id: true,
           name: true,
           systemKey: true,
@@ -288,6 +322,7 @@ export async function getCampaignForUser(
     campaignId: membership.campaign.id,
     campaignName: membership.campaign.name,
     createdAt: membership.campaign.createdAt,
+    description: membership.campaign.description,
     memberRole: membership.role,
     systemKey: membership.campaign.systemKey,
     updatedAt: membership.campaign.updatedAt,
@@ -316,11 +351,221 @@ export async function listEntityTypesForCampaign(
   return types.map(mapEntityType).toSorted(compareEntityTypes);
 }
 
+export async function getEntityTypeForCampaign(
+  input: {
+    campaignId: string;
+    entityTypeId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  await requireEntityPermission(input, "view", prisma);
+
+  const type = await prisma.entityType.findFirst({
+    select: entityTypeSelect,
+    where: {
+      campaignId: input.campaignId,
+      id: input.entityTypeId,
+    },
+  });
+
+  return type ? mapEntityType(type) : null;
+}
+
+export async function createCustomEntityType(
+  input: {
+    campaignId: string;
+    description: string;
+    fields: EntityFieldDefinition[];
+    name: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = createCustomEntityTypeInputSchema.parse(input);
+  await requireEntityPermission(input, "edit", prisma);
+
+  const key = slugifyEntityTypeName(parsed.name);
+
+  if (!key) {
+    throw new Error("Could not generate a valid key from the given name.");
+  }
+
+  const existing = await prisma.entityType.findUnique({
+    where: {
+      campaignId_key: { campaignId: parsed.campaignId, key },
+    },
+  });
+
+  if (existing) {
+    throw new Error(`An entity type with key "${key}" already exists in this campaign.`);
+  }
+
+  const created = await prisma.entityType.create({
+    data: {
+      campaignId: parsed.campaignId,
+      description: parsed.description,
+      fieldDefinitions: toFieldDefinitionsJson(parsed.fields),
+      isCore: false,
+      key,
+      name: parsed.name,
+    },
+    select: entityTypeSelect,
+  });
+
+  return mapEntityType(created);
+}
+
+export async function updateCustomEntityType(
+  input: {
+    campaignId: string;
+    description: string;
+    entityTypeId: string;
+    fields: EntityFieldDefinition[];
+    name: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = updateCustomEntityTypeInputSchema.parse(input);
+  await requireEntityPermission(input, "edit", prisma);
+
+  const existing = await prisma.entityType.findFirst({
+    where: {
+      campaignId: parsed.campaignId,
+      id: parsed.entityTypeId,
+    },
+  });
+
+  if (!existing) {
+    throw new Error("Entity type not found.");
+  }
+
+  if (existing.isCore) {
+    throw new Error("Core entity types cannot be modified.");
+  }
+
+  const updated = await prisma.entityType.update({
+    data: {
+      description: parsed.description,
+      fieldDefinitions: toFieldDefinitionsJson(parsed.fields),
+      name: parsed.name,
+    },
+    select: entityTypeSelect,
+    where: {
+      id: parsed.entityTypeId,
+    },
+  });
+
+  return mapEntityType(updated);
+}
+
+export async function deleteCustomEntityType(
+  input: {
+    campaignId: string;
+    entityTypeId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  await requireEntityPermission(input, "edit", prisma);
+
+  const existing = await prisma.entityType.findFirst({
+    select: {
+      _count: { select: { entities: true } },
+      isCore: true,
+    },
+    where: {
+      campaignId: input.campaignId,
+      id: input.entityTypeId,
+    },
+  });
+
+  if (!existing) {
+    throw new Error("Entity type not found.");
+  }
+
+  if (existing.isCore) {
+    throw new Error("Core entity types cannot be deleted.");
+  }
+
+  if (existing._count.entities > 0) {
+    throw new Error("Cannot delete an entity type that has entities. Archive or reassign them first.");
+  }
+
+  await prisma.entityType.delete({
+    where: { id: input.entityTypeId },
+  });
+}
+
+export async function listEntityTagsForCampaign(
+  input: {
+    campaignId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  await requireEntityPermission(input, "view", prisma);
+
+  const tags = await prisma.entityTag.findMany({
+    orderBy: {
+      name: "asc",
+    },
+    select: {
+      id: true,
+      name: true,
+    },
+    where: {
+      campaignId: input.campaignId,
+    },
+  });
+
+  return tags;
+}
+
+export async function countEntitiesByType(
+  input: {
+    campaignId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  await requireEntityPermission(input, "view", prisma);
+
+  const counts = await prisma.entity.groupBy({
+    by: ["typeId"],
+    _count: { id: true },
+    where: {
+      archivedAt: null,
+      campaignId: input.campaignId,
+    },
+  });
+
+  const types = await prisma.entityType.findMany({
+    select: { id: true, key: true },
+    where: { campaignId: input.campaignId },
+  });
+
+  const typeIdToKey = new Map(types.map((t) => [t.id, t.key]));
+  const result = new Map<string, number>();
+
+  for (const row of counts) {
+    const key = typeIdToKey.get(row.typeId);
+    if (key) result.set(key, row._count.id);
+  }
+
+  return result;
+}
+
 export async function listEntitiesForUser(
   input: {
     campaignId: string;
+    prepStatus?: string;
     query?: string;
+    relevantNextSession?: boolean;
+    tag?: string;
     typeKey?: EntityTypeKey;
+    unresolvedOnly?: boolean;
     userId: string;
   },
   prisma = getPrismaClient(),
@@ -378,6 +623,53 @@ export async function getEntityForUser(
   return entity ? mapEntityDetail(entity) : null;
 }
 
+export type EntityPreview = {
+  id: string;
+  summary: string;
+  tags: string[];
+  title: string;
+  typeName: string;
+};
+
+export async function getEntityPreview(
+  input: {
+    campaignId: string;
+    entityId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+): Promise<EntityPreview | null> {
+  await requireEntityPermission(input, "view", prisma);
+
+  const entity = await prisma.entity.findFirst({
+    select: {
+      id: true,
+      summary: true,
+      taggings: {
+        select: { tag: { select: { name: true } } },
+        take: 5,
+      },
+      title: true,
+      type: { select: { name: true } },
+    },
+    where: {
+      archivedAt: null,
+      campaignId: input.campaignId,
+      id: input.entityId,
+    },
+  });
+
+  if (!entity) return null;
+
+  return {
+    id: entity.id,
+    summary: entity.summary,
+    tags: entity.taggings.map((t) => t.tag.name),
+    title: entity.title,
+    typeName: entity.type.name,
+  };
+}
+
 export async function createEntityForUser(
   input: CreateEntityForUserInput,
   prisma = getPrismaClient(),
@@ -390,6 +682,7 @@ export async function createEntityForUser(
 
     const type = await tx.entityType.findUniqueOrThrow({
       select: {
+        fieldDefinitions: true,
         id: true,
       },
       where: {
@@ -399,6 +692,8 @@ export async function createEntityForUser(
         },
       },
     });
+
+    const typeFieldDefs = readFieldDefinitions(type.fieldDefinitions);
 
     await assertLookupKeysAvailable(
       {
@@ -410,13 +705,24 @@ export async function createEntityForUser(
       tx,
     );
 
+    const preparedFields = await prepareEntityFieldValues(
+      {
+        campaignId: parsed.campaignId,
+        fieldDefinitions: typeFieldDefs,
+        fields: parsed.fields,
+        title: parsed.title,
+        userId: input.userId,
+      },
+      tx,
+    );
+
     const entity = await tx.entity.create({
       data: {
         campaignId: parsed.campaignId,
         createdByUserId: input.userId,
         dmNotes: parsed.dmNotes,
         fields: {
-          create: buildEntityFieldRows(parsed.typeKey, parsed.fields),
+          create: buildEntityFieldRows(typeFieldDefs, preparedFields),
         },
         lookupKey: normalizeEntityLookupKey(parsed.title),
         summary: parsed.summary,
@@ -436,7 +742,7 @@ export async function createEntityForUser(
         campaignId: parsed.campaignId,
         dmNotes: parsed.dmNotes,
         entityId: entity.id,
-        fields: parsed.fields,
+        fields: preparedFields,
         summary: parsed.summary,
       },
       tx,
@@ -482,6 +788,7 @@ export async function updateEntityForUser(
 
     const type = await tx.entityType.findUniqueOrThrow({
       select: {
+        fieldDefinitions: true,
         id: true,
       },
       where: {
@@ -492,12 +799,26 @@ export async function updateEntityForUser(
       },
     });
 
+    const typeFieldDefs = readFieldDefinitions(type.fieldDefinitions);
+
     await assertLookupKeysAvailable(
       {
         aliasNames: parsed.aliases,
         campaignId: parsed.campaignId,
         entityId: parsed.entityId,
         title: parsed.title,
+      },
+      tx,
+    );
+
+    const preparedFields = await prepareEntityFieldValues(
+      {
+        campaignId: parsed.campaignId,
+        fieldDefinitions: typeFieldDefs,
+        fields: parsed.fields,
+        selfEntityId: parsed.entityId,
+        title: parsed.title,
+        userId: input.userId,
       },
       tx,
     );
@@ -523,7 +844,7 @@ export async function updateEntityForUser(
       },
     });
 
-    const fieldRows = buildEntityFieldRows(parsed.typeKey, parsed.fields);
+    const fieldRows = buildEntityFieldRows(typeFieldDefs, preparedFields);
 
     if (fieldRows.length > 0) {
       await tx.entityField.createMany({
@@ -541,7 +862,7 @@ export async function updateEntityForUser(
         campaignId: parsed.campaignId,
         dmNotes: parsed.dmNotes,
         entityId: parsed.entityId,
-        fields: parsed.fields,
+        fields: preparedFields,
         summary: parsed.summary,
       },
       tx,
@@ -560,6 +881,127 @@ export async function updateEntityForUser(
   return getEntityForUser(
     {
       campaignId: parsed.campaignId,
+      entityId: updated.id,
+      userId: input.userId,
+    },
+    prisma,
+  );
+}
+
+export async function updateEntityFieldForUser(
+  input: UpdateEntityFieldForUserInput,
+  prisma = getPrismaClient(),
+) {
+  await requireEntityPermission(input, "edit", prisma);
+
+  const updated = await prisma.$transaction(async (tx) => {
+    await ensureCoreEntityTypesForCampaign(input.campaignId, tx);
+
+    const entity = await tx.entity.findFirst({
+      select: {
+        dmNotes: true,
+        id: true,
+        summary: true,
+        title: true,
+        type: {
+          select: {
+            fieldDefinitions: true,
+            key: true,
+          },
+        },
+        fields: {
+          select: {
+            key: true,
+            value: true,
+          },
+        },
+      },
+      where: {
+        archivedAt: null,
+        campaignId: input.campaignId,
+        id: input.entityId,
+      },
+    });
+
+    if (!entity) {
+      return null;
+    }
+
+    const definition = readFieldDefinitions(entity.type.fieldDefinitions).find(
+      (field) => field.key === input.fieldKey,
+    );
+
+    if (!definition) {
+      throw new Error("Unknown entity field.");
+    }
+
+    const currentValue =
+      entity.fields.find((field) => field.key === input.fieldKey)?.value ??
+      definition.defaultValue ??
+      "";
+    const nextValue =
+      input.delta !== undefined && (definition.kind === "counter" || definition.kind === "number")
+        ? normalizeEntityFieldValue(definition, String((Number(currentValue) || 0) + input.delta))
+        : normalizeEntityFieldValue(definition, input.value ?? "");
+
+    await tx.entityField.upsert({
+      create: {
+        entityId: entity.id,
+        key: definition.key,
+        label: definition.label,
+        sortOrder: definition.sortOrder,
+        value: nextValue,
+      },
+      update: {
+        label: definition.label,
+        sortOrder: definition.sortOrder,
+        value: nextValue,
+      },
+      where: {
+        entityId_key: {
+          entityId: entity.id,
+          key: definition.key,
+        },
+      },
+    });
+
+    await tx.entity.update({
+      data: {
+        updatedByUserId: input.userId,
+      },
+      where: {
+        id: entity.id,
+      },
+    });
+
+    const fields = entity.fields
+      .filter((field) => field.key !== input.fieldKey)
+      .concat({ key: input.fieldKey, value: nextValue });
+
+    await syncEntityLinks(
+      {
+        campaignId: input.campaignId,
+        dmNotes: entity.dmNotes,
+        entityId: entity.id,
+        fields,
+        summary: entity.summary,
+      },
+      tx,
+    );
+    await refreshCampaignLinkResolutions(input.campaignId, tx);
+
+    return {
+      id: entity.id,
+    };
+  });
+
+  if (!updated) {
+    return null;
+  }
+
+  return getEntityForUser(
+    {
+      campaignId: input.campaignId,
       entityId: updated.id,
       userId: input.userId,
     },
@@ -677,6 +1119,7 @@ const entityTypeSelect = {
   description: true,
   fieldDefinitions: true,
   id: true,
+  isCore: true,
   key: true,
   name: true,
 } satisfies Prisma.EntityTypeSelect;
@@ -709,9 +1152,21 @@ const entitySummarySelect = {
       },
     },
   },
+  fields: {
+    orderBy: {
+      sortOrder: "asc",
+    },
+    select: {
+      key: true,
+      label: true,
+      sortOrder: true,
+      value: true,
+    },
+  },
   title: true,
   type: {
     select: {
+      fieldDefinitions: true,
       id: true,
       key: true,
       name: true,
@@ -784,12 +1239,14 @@ async function createCoreEntityTypesForCampaign(campaignId: string, prisma: Pris
         campaignId,
         description: definition.description,
         fieldDefinitions: toFieldDefinitionsJson(definition.fields),
+        isCore: true,
         key: definition.key,
         name: definition.name,
       },
       update: {
         description: definition.description,
         fieldDefinitions: toFieldDefinitionsJson(definition.fields),
+        isCore: true,
         name: definition.name,
       },
       where: {
@@ -837,12 +1294,63 @@ async function requireEntityPermission(
 
 function buildEntityListWhere(input: {
   campaignId: string;
+  prepStatus?: string;
   query?: string;
+  relevantNextSession?: boolean;
+  tag?: string;
   typeKey?: EntityTypeKey;
+  unresolvedOnly?: boolean;
 }): Prisma.EntityWhereInput {
   const query = input.query?.trim();
+  const tagLookupKey = input.tag ? normalizeEntityLookupKey(input.tag) : "";
+  const filters: Prisma.EntityWhereInput[] = [];
+
+  if (tagLookupKey) {
+    filters.push({
+      taggings: {
+        some: {
+          tag: {
+            lookupKey: tagLookupKey,
+          },
+        },
+      },
+    });
+  }
+
+  if (input.prepStatus) {
+    filters.push({
+      fields: {
+        some: {
+          key: "prepStatus",
+          value: input.prepStatus,
+        },
+      },
+    });
+  }
+
+  if (input.relevantNextSession) {
+    filters.push({
+      fields: {
+        some: {
+          key: "relevantNextSession",
+          value: "true",
+        },
+      },
+    });
+  }
+
+  if (input.unresolvedOnly) {
+    filters.push({
+      outboundLinks: {
+        some: {
+          isResolved: false,
+        },
+      },
+    });
+  }
 
   return {
+    ...(filters.length > 0 ? { AND: filters } : {}),
     archivedAt: null,
     campaignId: input.campaignId,
     ...(input.typeKey
@@ -880,13 +1388,19 @@ function mapEntityType(type: EntityTypeRecord): EntityTypeSummary {
     description: type.description,
     fields: readFieldDefinitions(type.fieldDefinitions),
     id: type.id,
-    key: type.key as EntityTypeKey,
+    isCore: type.isCore,
+    key: type.key,
     name: type.name,
   };
 }
 
 function compareEntityTypes(a: EntityTypeSummary, b: EntityTypeSummary) {
-  return (coreTypeOrder.get(a.key) ?? 999) - (coreTypeOrder.get(b.key) ?? 999);
+  const aOrder = coreTypeOrder.get(a.key) ?? 999;
+  const bOrder = coreTypeOrder.get(b.key) ?? 999;
+
+  if (aOrder !== bOrder) return aOrder - bOrder;
+
+  return a.name.localeCompare(b.name);
 }
 
 function mapEntitySummary(entity: EntitySummaryRecord): EntitySummary {
@@ -901,9 +1415,10 @@ function mapEntitySummary(entity: EntitySummaryRecord): EntitySummary {
     title: entity.title,
     type: {
       id: entity.type.id,
-      key: entity.type.key as EntityTypeKey,
+      key: entity.type.key,
       name: entity.type.name,
     },
+    fields: mapEntityFields(entity.type.fieldDefinitions, entity.fields),
     updatedAt: entity.updatedAt,
   };
 }
@@ -912,7 +1427,6 @@ function mapEntityDetail(entity: EntityDetailRecord): EntityDetail {
   return {
     ...mapEntitySummary(entity),
     dmNotes: entity.dmNotes,
-    fields: entity.fields,
     outboundLinks: entity.outboundLinks.map(mapEntityGraphLink),
   };
 }
@@ -932,16 +1446,59 @@ function mapEntityGraphLink(link: EntityGraphLinkRecord): EntityGraphLink {
   };
 }
 
+function mapEntityFields(
+  definitionsJson: unknown,
+  rows: EntityFieldRecord[],
+): EntityFieldSummary[] {
+  const definitions = readFieldDefinitions(definitionsJson);
+  const valueByKey = new Map(rows.map((field) => [field.key, field.value]));
+  const mappedKeys = new Set<string>();
+  const fields = definitions.map((definition) => {
+    mappedKeys.add(definition.key);
+
+    return {
+      ...definition,
+      value: normalizeEntityFieldValue(
+        definition,
+        valueByKey.get(definition.key) ?? definition.defaultValue ?? "",
+      ),
+    };
+  });
+
+  for (const row of rows) {
+    if (mappedKeys.has(row.key)) {
+      continue;
+    }
+
+    fields.push({
+      group: "identity",
+      key: row.key,
+      kind: "text",
+      label: row.label,
+      sortOrder: row.sortOrder,
+      value: row.value,
+    });
+  }
+
+  return fields.toSorted((a, b) => a.sortOrder - b.sortOrder);
+}
+
 function toFieldDefinitionsJson(fields: readonly EntityFieldDefinition[]) {
   return fields.map((field) => ({ ...field }));
 }
 
 function readFieldDefinitions(input: unknown): EntityFieldDefinition[] {
+  const parsed = entityFieldDefinitionsSchema.safeParse(input);
+
+  if (parsed.success) {
+    return parsed.data;
+  }
+
   if (!Array.isArray(input)) {
     return [];
   }
 
-  return input.flatMap((field) => {
+  return input.flatMap((field, index) => {
     if (!field || typeof field !== "object") {
       return [];
     }
@@ -955,24 +1512,189 @@ function readFieldDefinitions(input: unknown): EntityFieldDefinition[] {
     return [
       {
         ...(typeof record.description === "string" ? { description: record.description } : {}),
+        group: "identity",
         key: record.key,
+        kind: record.multiline === true ? "textarea" : "text",
         label: record.label,
-        ...(record.multiline === true ? { multiline: true } : {}),
+        sortOrder: index,
       },
     ];
   });
 }
 
-function buildEntityFieldRows(typeKey: EntityTypeKey, values: { key: string; value: string }[]) {
-  const valueByKey = new Map(values.map((field) => [field.key, field.value]));
-  const definition = coreEntityTypeDefinitions.find((candidate) => candidate.key === typeKey);
+async function prepareEntityFieldValues(
+  input: {
+    campaignId: string;
+    fieldDefinitions: readonly EntityFieldDefinition[];
+    fields: { key: string; value: string }[];
+    selfEntityId?: string;
+    title: string;
+    userId: string;
+  },
+  prisma: PrismaExecutor,
+) {
+  const fieldDefinitionByKey = new Map<string, EntityFieldDefinition>(
+    input.fieldDefinitions.map((field) => [field.key, field]),
+  );
+  const preparedFields: Array<{ key: string; value: string }> = [];
 
-  return (definition?.fields ?? []).map((field, index) => ({
+  for (const fieldValue of input.fields) {
+    const fieldDefinition = fieldDefinitionByKey.get(fieldValue.key);
+
+    if (!fieldDefinition) {
+      preparedFields.push(fieldValue);
+      continue;
+    }
+
+    if (fieldDefinition.kind !== "entity" || !fieldDefinition.allowCreate) {
+      preparedFields.push({
+        key: fieldValue.key,
+        value: normalizeEntityFieldValue(fieldDefinition, fieldValue.value),
+      });
+      continue;
+    }
+
+    const targetTitle = readEntityReferenceTarget(fieldValue.value);
+
+    if (!targetTitle) {
+      preparedFields.push({ key: fieldValue.key, value: "" });
+      continue;
+    }
+
+    const targetLookupKey = normalizeEntityLookupKey(targetTitle);
+    const selfLookupKey = normalizeEntityLookupKey(input.title);
+
+    if (targetLookupKey !== selfLookupKey) {
+      const existing = await findEntityByLookupKey(input.campaignId, targetLookupKey, prisma);
+
+      if (!existing) {
+        await createPlaceholderRelationEntity(
+          {
+            campaignId: input.campaignId,
+            fieldDefinition,
+            title: targetTitle,
+            userId: input.userId,
+          },
+          prisma,
+        );
+      }
+    }
+
+    preparedFields.push({
+      key: fieldValue.key,
+      value: normalizeEntityFieldValue(fieldDefinition, targetTitle),
+    });
+  }
+
+  return preparedFields;
+}
+
+function buildEntityFieldRows(
+  fieldDefinitions: readonly EntityFieldDefinition[],
+  values: { key: string; value: string }[],
+) {
+  const valueByKey = new Map(values.map((field) => [field.key, field.value]));
+
+  return fieldDefinitions.map((field, index) => ({
     key: field.key,
     label: field.label,
-    sortOrder: index,
-    value: valueByKey.get(field.key) ?? "",
+    sortOrder: field.sortOrder ?? index,
+    value: normalizeEntityFieldValue(field, valueByKey.get(field.key) ?? field.defaultValue ?? ""),
   }));
+}
+
+async function findEntityByLookupKey(
+  campaignId: string,
+  lookupKey: string,
+  prisma: PrismaExecutor,
+) {
+  const entity = await prisma.entity.findFirst({
+    select: {
+      id: true,
+      title: true,
+    },
+    where: {
+      archivedAt: null,
+      campaignId,
+      OR: [
+        {
+          lookupKey,
+        },
+        {
+          aliases: {
+            some: {
+              lookupKey,
+            },
+          },
+        },
+      ],
+    },
+  });
+
+  return entity;
+}
+
+async function createPlaceholderRelationEntity(
+  input: {
+    campaignId: string;
+    fieldDefinition: EntityFieldDefinition;
+    title: string;
+    userId: string;
+  },
+  prisma: PrismaExecutor,
+) {
+  const typeKey = input.fieldDefinition.referenceTypes?.[0];
+
+  if (!typeKey) {
+    return null;
+  }
+
+  const type = await prisma.entityType.findUnique({
+    select: {
+      fieldDefinitions: true,
+      id: true,
+    },
+    where: {
+      campaignId_key: {
+        campaignId: input.campaignId,
+        key: typeKey,
+      },
+    },
+  });
+
+  if (!type) {
+    return null;
+  }
+
+  const typeFieldDefs = readFieldDefinitions(type.fieldDefinitions);
+
+  await assertLookupKeysAvailable(
+    {
+      aliasNames: [],
+      campaignId: input.campaignId,
+      entityId: null,
+      title: input.title,
+    },
+    prisma,
+  );
+
+  return prisma.entity.create({
+    data: {
+      campaignId: input.campaignId,
+      createdByUserId: input.userId,
+      fields: {
+        create: buildEntityFieldRows(typeFieldDefs, []),
+      },
+      lookupKey: normalizeEntityLookupKey(input.title),
+      summary: `Linked from ${input.fieldDefinition.label}.`,
+      title: input.title,
+      typeId: type.id,
+      updatedByUserId: input.userId,
+    },
+    select: {
+      id: true,
+    },
+  });
 }
 
 async function assertLookupKeysAvailable(
@@ -1269,6 +1991,7 @@ type EntityTypeRecord = {
   description: string;
   fieldDefinitions: unknown;
   id: string;
+  isCore: boolean;
   key: string;
   name: string;
 };
@@ -1278,11 +2001,13 @@ type EntitySummaryRecord = {
   archivedAt: Date | null;
   campaignId: string;
   createdAt: Date;
+  fields: EntityFieldRecord[];
   id: string;
   summary: string;
   taggings: { tag: { name: string } }[];
   title: string;
   type: {
+    fieldDefinitions: unknown;
     id: string;
     key: string;
     name: string;
@@ -1292,7 +2017,6 @@ type EntitySummaryRecord = {
 
 type EntityDetailRecord = EntitySummaryRecord & {
   dmNotes: string;
-  fields: EntityFieldSummary[];
   outboundLinks: EntityGraphLinkRecord[];
 };
 
@@ -1311,4 +2035,11 @@ type EntityGraphLinkRecord = {
   targetEntityId: string | null;
   targetLookupKey: string;
   targetText: string;
+};
+
+type EntityFieldRecord = {
+  key: string;
+  label: string;
+  sortOrder: number;
+  value: string;
 };

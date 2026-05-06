@@ -5,7 +5,31 @@
       "Bash(pnpm lint)",
       "Bash(pnpm typecheck)",
       "Bash(pnpm build)",
-      "Bash(pnpm dev)"
+      "Bash(pnpm dev)",
+      "Bash(pnpm --filter @realmory/web add lucide-react framer-motion)",
+      "Bash(pnpm test)",
+      "Bash(npx prisma migrate dev --name add-campaign-description --schema packages/db/prisma/schema.prisma)",
+      "Bash(DATABASE_URL=\"postgresql://realmory:realmory@localhost:5432/realmory\" npx prisma migrate dev --name add-campaign-description --schema packages/db/prisma/schema.prisma)",
+      "Bash(DATABASE_URL=\"postgresql://realmory:realmory@localhost:5432/realmory\" pnpm --filter @realmory/db db:migrate -- --name add-campaign-description)",
+      "Bash(DATABASE_URL=\"postgresql://realmory:realmory@localhost:5432/realmory\" npx prisma migrate dev --name add-campaign-description)",
+      "Bash(PGPASSWORD=realmory \"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -U realmory -h localhost -d realmory -c \"SELECT pg_advisory_unlock\\(72707369\\);\")",
+      "Bash(PGPASSWORD=postgres \"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -U postgres -h localhost -d realmory -c \"SELECT pg_terminate_backend\\(pid\\) FROM pg_stat_activity WHERE datname = ''realmory'' AND pid <> pg_backend_pid\\(\\) AND state = ''idle'';\")",
+      "Bash(pnpm db:generate)",
+      "Bash(pnpm format)",
+      "Bash(npx prettier --write \"apps/web/src/app/campaigns/\\\\[campaignId\\\\]/entities/\\\\[entityId\\\\]/page.tsx\" \"apps/web/src/app/campaigns/\\\\[campaignId\\\\]/entities/entity-form.tsx\" \"apps/web/src/app/campaigns/\\\\[campaignId\\\\]/page.tsx\")",
+      "Bash(npx prettier --write 'apps/web/src/app/campaigns/[campaignId]/entities/[entityId]/page.tsx' 'apps/web/src/app/campaigns/[campaignId]/entities/entity-form.tsx' 'apps/web/src/app/campaigns/[campaignId]/page.tsx')",
+      "Bash(ls -la /c/Users/jmwas/Projects/js/realmory/apps/web/src/app/campaigns/[campaignId]/entities/)",
+      "Bash(npx --no-install pnpm db:generate)",
+      "Bash(npx --no-install pnpm build)",
+      "Bash(grep \"export\" /c/Users/jmwas/Projects/js/realmory/node_modules/.pnpm/better-auth*/node_modules/better-auth/dist/crypto/index.mjs)",
+      "Bash(DATABASE_URL=\"postgresql://realmory:realmory@localhost:5432/realmory\" pnpm db:seed)",
+      "Bash(DATABASE_URL=\"postgresql://realmory:realmory@localhost:5432/realmory\" psql \"$DATABASE_URL\" -c \"SELECT title, lookup_key FROM entity WHERE campaign_id = ''c7cda629-3e11-4780-97b7-e56f451be396'' ORDER BY created_at;\")",
+      "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT title, lookup_key FROM entity WHERE campaign_id = ''c7cda629-3e11-4780-97b7-e56f451be396'' ORDER BY created_at;\")",
+      "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT title, lookup_key FROM entity WHERE campaign_id = ''c7cda629-3e11-4780-97b7-e56f451be396'' ORDER BY created_at\")",
+      "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -d \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT title FROM entity WHERE \"\"campaignId\"\" = ''c7cda629-3e11-4780-97b7-e56f451be396'' ORDER BY \"\"createdAt\"\"\")",
+      "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -d \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT name, \"\"lookupKey\"\" FROM entity_alias WHERE \"\"campaignId\"\" = ''c7cda629-3e11-4780-97b7-e56f451be396''\")",
+      "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -d \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT el.\"\"targetText\"\", el.\"\"isResolved\"\", el.\"\"targetEntityId\"\" IS NOT NULL as has_target FROM entity_link el WHERE el.\"\"campaignId\"\" = ''c7cda629-3e11-4780-97b7-e56f451be396'' ORDER BY el.\"\"isResolved\"\", el.\"\"targetText\"\"\")",
+      "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -d \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT el.\"\"targetText\"\", el.\"\"isResolved\"\", el.\"\"targetEntityId\"\" IS NOT NULL as has_target FROM entity_link el WHERE el.\"\"campaignId\"\" = ''d93092e7-1fa8-424b-bb0e-f42bf2b6684b'' ORDER BY el.\"\"isResolved\"\", el.\"\"targetText\"\"\")"
     ]
   }
 }

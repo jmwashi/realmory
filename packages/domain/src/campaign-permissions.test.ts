@@ -7,12 +7,15 @@ import {
   canManageWorkspace,
   canPublishReveal,
   canViewCampaignEntities,
+  coreEntityTypeDefinitions,
   createCampaignInputSchema,
   createEntityInputSchema,
   databaseRoleToCampaignRole,
+  normalizeEntityFieldValue,
   normalizeEntityLookupKey,
   parseWikiLinks,
   roleCan,
+  validateEntityFieldDefinitions,
 } from ".";
 
 describe("campaign role permissions", () => {
@@ -122,5 +125,118 @@ describe("campaign role permissions", () => {
         typeKey: "character",
       }),
     ).toThrow();
+  });
+
+  it("validates operational field definitions", () => {
+    expect(
+      validateEntityFieldDefinitions([
+        {
+          group: "combat",
+          key: "currentHp",
+          kind: "counter",
+          label: "Current HP",
+          min: 0,
+          sortOrder: 0,
+        },
+        {
+          group: "combat",
+          key: "conditions",
+          kind: "multiselect",
+          label: "Conditions",
+          options: [
+            { label: "Poisoned", value: "poisoned" },
+            { label: "Prone", value: "prone" },
+          ],
+          sortOrder: 1,
+        },
+      ]),
+    ).toHaveLength(2);
+
+    expect(() =>
+      validateEntityFieldDefinitions([
+        {
+          group: "combat",
+          key: "conditions",
+          kind: "multiselect",
+          label: "Conditions",
+          sortOrder: 1,
+        },
+      ]),
+    ).toThrow();
+  });
+
+  it("ships complete D&D/fantasy-d20 operational defaults", () => {
+    for (const definition of coreEntityTypeDefinitions) {
+      expect(() => validateEntityFieldDefinitions(definition.fields)).not.toThrow();
+    }
+
+    const character = coreEntityTypeDefinitions.find(
+      (definition) => definition.key === "character",
+    );
+    const location = coreEntityTypeDefinitions.find((definition) => definition.key === "location");
+    const faction = coreEntityTypeDefinitions.find((definition) => definition.key === "faction");
+    const item = coreEntityTypeDefinitions.find((definition) => definition.key === "item");
+    const rule = coreEntityTypeDefinitions.find((definition) => definition.key === "rule");
+
+    expect(character?.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining([
+        "species",
+        "occupation",
+        "appearance",
+        "personality",
+        "backstory",
+        "currentHp",
+        "maxHp",
+        "armorClass",
+        "conditions",
+        "tactics",
+        "secrets",
+        "hooks",
+      ]),
+    );
+    expect(location?.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining([
+        "description",
+        "history",
+        "hazards",
+        "encounters",
+        "treasure",
+        "clues",
+      ]),
+    );
+    expect(faction?.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining([
+        "description",
+        "goals",
+        "leader",
+        "influence",
+        "currentMoves",
+        "clock",
+        "secrets",
+      ]),
+    );
+    expect(item?.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining(["owner", "rarity", "value", "charges", "attunement", "curseSecret"]),
+    );
+    expect(rule?.fields.map((field) => field.key)).toEqual(
+      expect.arrayContaining(["trigger", "ruling", "source", "tableSummary"]),
+    );
+  });
+
+  it("normalizes portable operational field values", () => {
+    const character = coreEntityTypeDefinitions.find(
+      (definition) => definition.key === "character",
+    );
+    const currentHp = character?.fields.find((field) => field.key === "currentHp");
+    const conditions = character?.fields.find((field) => field.key === "conditions");
+    const location = character?.fields.find((field) => field.key === "location");
+
+    expect(currentHp ? normalizeEntityFieldValue(currentHp, "-4") : "").toBe("0");
+    expect(
+      conditions ? normalizeEntityFieldValue(conditions, "Poisoned, prone, Poisoned") : "",
+    ).toBe("poisoned\nprone");
+    expect(location ? normalizeEntityFieldValue(location, "Brass Gate") : "").toBe(
+      "[[Brass Gate]]",
+    );
   });
 });

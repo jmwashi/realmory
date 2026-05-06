@@ -92,7 +92,15 @@ export function canCreateCampaignInWorkspace(role: CampaignRole) {
   return role === "owner" || role === "co-dm";
 }
 
-export const entityTypeKeys = [
+export const systemKeyPresets = [
+  { label: "D&D 5e Compatible", value: "dnd-5e-compatible" },
+  { label: "Pathfinder 2e", value: "pathfinder-2e" },
+  { label: "OSR / Classic", value: "osr-classic" },
+  { label: "Fate Core", value: "fate-core" },
+  { label: "System Agnostic", value: "system-agnostic" },
+] as const;
+
+export const coreEntityTypeKeys = [
   "character",
   "location",
   "faction",
@@ -103,29 +111,477 @@ export const entityTypeKeys = [
   "note",
 ] as const;
 
-export type EntityTypeKey = (typeof entityTypeKeys)[number];
+/** @deprecated Use `coreEntityTypeKeys` instead. */
+export const entityTypeKeys = coreEntityTypeKeys;
+
+export type CoreEntityTypeKey = (typeof coreEntityTypeKeys)[number];
+
+/**
+ * Entity type keys are arbitrary lowercase slugs. Core types use well-known
+ * keys like "character" or "location"; custom types use DM-chosen slugs.
+ */
+export type EntityTypeKey = string;
+
+export const coreEntityTypeKeySchema = z.enum(coreEntityTypeKeys);
+
+/** Validates any well-formed entity type key (core or custom). */
+export const entityTypeKeySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[a-z][a-z0-9-]*$/, "Must be lowercase letters, digits, and hyphens.");
+
+/** Convert a human-readable type name into a valid entity type key slug. */
+export function slugifyEntityTypeName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+export const entityFieldControlTypes = [
+  "text",
+  "textarea",
+  "number",
+  "select",
+  "multiselect",
+  "checkbox",
+  "counter",
+  "entity",
+] as const;
+
+export type EntityFieldControlType = (typeof entityFieldControlTypes)[number];
+
+export const entityFieldGroupKeys = [
+  "identity",
+  "description",
+  "combat",
+  "sessionOps",
+  "secrets",
+  "playerFacing",
+] as const;
+
+export const entityFieldGroups = [
+  { key: "identity", name: "Identity", sortOrder: 0 },
+  { key: "description", name: "Description", sortOrder: 5 },
+  { key: "combat", name: "Combat", sortOrder: 10 },
+  { key: "sessionOps", name: "Session Ops", sortOrder: 20 },
+  { key: "secrets", name: "Secrets", sortOrder: 30 },
+  { key: "playerFacing", name: "Player-Facing", sortOrder: 40 },
+] as const;
+
+export type EntityFieldGroupKey = (typeof entityFieldGroupKeys)[number];
+
+export type EntityFieldOption = {
+  label: string;
+  value: string;
+};
 
 export type EntityFieldDefinition = {
-  description?: string;
+  aiHint?: string | undefined;
+  allowCreate?: boolean | undefined;
+  defaultValue?: string | undefined;
+  description?: string | undefined;
+  group: EntityFieldGroupKey;
+  importKey?: string | undefined;
   key: string;
+  kind: EntityFieldControlType;
   label: string;
-  multiline?: boolean;
+  max?: number | undefined;
+  min?: number | undefined;
+  options?: readonly EntityFieldOption[] | undefined;
+  referenceTypes?: readonly EntityTypeKey[] | undefined;
+  sortOrder: number;
+  step?: number | undefined;
 };
 
 export type CoreEntityTypeDefinition = {
   description: string;
-  fields: EntityFieldDefinition[];
-  key: EntityTypeKey;
+  fields: readonly EntityFieldDefinition[];
+  key: CoreEntityTypeKey;
   name: string;
 };
+
+const fieldKeySchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[a-zA-Z][a-zA-Z0-9._-]*$/);
+
+const entityFieldOptionSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  value: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .regex(/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/),
+});
+
+export const entityFieldDefinitionSchema = z
+  .object({
+    aiHint: z.string().trim().max(500).optional(),
+    allowCreate: z.boolean().optional(),
+    defaultValue: z.string().trim().max(20_000).optional(),
+    description: z.string().trim().max(500).optional(),
+    group: z.enum(entityFieldGroupKeys).default("identity"),
+    importKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .regex(/^[a-zA-Z][a-zA-Z0-9._:/-]*$/)
+      .optional(),
+    key: fieldKeySchema,
+    kind: z.enum(entityFieldControlTypes).default("text"),
+    label: z.string().trim().min(1).max(80),
+    max: z.number().optional(),
+    min: z.number().optional(),
+    options: z.array(entityFieldOptionSchema).max(50).optional(),
+    referenceTypes: z.array(entityTypeKeySchema).max(50).optional(),
+    sortOrder: z.number().int().min(0).max(1_000),
+    step: z.number().positive().optional(),
+  })
+  .superRefine((field, ctx) => {
+    if (field.min !== undefined && field.max !== undefined && field.min > field.max) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Minimum value must be less than or equal to maximum value.",
+        path: ["min"],
+      });
+    }
+
+    if ((field.kind === "select" || field.kind === "multiselect") && !field.options?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Select fields require at least one option.",
+        path: ["options"],
+      });
+    }
+
+    if (field.kind === "entity" && !field.referenceTypes?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Entity reference fields require at least one reference type.",
+        path: ["referenceTypes"],
+      });
+    }
+
+    addDuplicateIssuesToValues("option", field.options?.map((option) => option.value) ?? [], ctx, [
+      "options",
+    ]);
+  });
+
+export const entityFieldDefinitionsSchema = z
+  .array(entityFieldDefinitionSchema)
+  .max(96)
+  .superRefine((fields, ctx) => {
+    addDuplicateIssuesToValues(
+      "field",
+      fields.map((field) => field.key),
+      ctx,
+    );
+  });
+
+export const prepStatusFieldOptions = [
+  { label: "Seed", value: "seed" },
+  { label: "Needs prep", value: "needs-prep" },
+  { label: "Ready", value: "ready" },
+  { label: "Live", value: "live" },
+  { label: "Resolved", value: "resolved" },
+] as const satisfies EntityFieldOption[];
+
+const relevanceFieldOptions = [
+  { label: "Background", value: "background" },
+  { label: "Soon", value: "soon" },
+  { label: "Next session", value: "next-session" },
+  { label: "Active thread", value: "active-thread" },
+] as const satisfies EntityFieldOption[];
+
+const revealStateOptions = [
+  { label: "Secret", value: "secret" },
+  { label: "Rumored", value: "rumored" },
+  { label: "Known", value: "known" },
+  { label: "Revealed", value: "revealed" },
+] as const satisfies EntityFieldOption[];
+
+const attitudeOptions = [
+  { label: "Friendly", value: "friendly" },
+  { label: "Helpful", value: "helpful" },
+  { label: "Neutral", value: "neutral" },
+  { label: "Wary", value: "wary" },
+  { label: "Hostile", value: "hostile" },
+] as const satisfies EntityFieldOption[];
+
+const conditionOptions = [
+  { label: "Blinded", value: "blinded" },
+  { label: "Charmed", value: "charmed" },
+  { label: "Concentrating", value: "concentrating" },
+  { label: "Deafened", value: "deafened" },
+  { label: "Exhausted", value: "exhausted" },
+  { label: "Frightened", value: "frightened" },
+  { label: "Grappled", value: "grappled" },
+  { label: "Incapacitated", value: "incapacitated" },
+  { label: "Invisible", value: "invisible" },
+  { label: "Paralyzed", value: "paralyzed" },
+  { label: "Petrified", value: "petrified" },
+  { label: "Poisoned", value: "poisoned" },
+  { label: "Prone", value: "prone" },
+  { label: "Restrained", value: "restrained" },
+  { label: "Stunned", value: "stunned" },
+  { label: "Unconscious", value: "unconscious" },
+] as const satisfies EntityFieldOption[];
+
+const characterRoleOptions = [
+  { label: "NPC", value: "npc" },
+  { label: "Monster", value: "monster" },
+  { label: "Ally", value: "ally" },
+  { label: "Villain", value: "villain" },
+  { label: "Patron", value: "patron" },
+  { label: "Player character", value: "player-character" },
+] as const satisfies EntityFieldOption[];
+
+const encounterRoleOptions = [
+  { label: "Frontline", value: "frontline" },
+  { label: "Controller", value: "controller" },
+  { label: "Skirmisher", value: "skirmisher" },
+  { label: "Support", value: "support" },
+  { label: "Leader", value: "leader" },
+  { label: "Noncombatant", value: "noncombatant" },
+] as const satisfies EntityFieldOption[];
+
+const locationKindOptions = [
+  { label: "Settlement", value: "settlement" },
+  { label: "Dungeon", value: "dungeon" },
+  { label: "Room", value: "room" },
+  { label: "Region", value: "region" },
+  { label: "Landmark", value: "landmark" },
+  { label: "Route", value: "route" },
+  { label: "Plane", value: "plane" },
+] as const satisfies EntityFieldOption[];
+
+const itemRarityOptions = [
+  { label: "Mundane", value: "mundane" },
+  { label: "Common", value: "common" },
+  { label: "Uncommon", value: "uncommon" },
+  { label: "Rare", value: "rare" },
+  { label: "Very rare", value: "very-rare" },
+  { label: "Legendary", value: "legendary" },
+  { label: "Artifact", value: "artifact" },
+] as const satisfies EntityFieldOption[];
 
 export const coreEntityTypeDefinitions = [
   {
     description: "People, monsters, patrons, rivals, and recurring faces.",
     fields: [
-      { key: "role", label: "Role" },
-      { key: "status", label: "Status" },
-      { key: "location", label: "Current location" },
+      {
+        group: "identity",
+        key: "role",
+        kind: "select",
+        label: "Role",
+        options: [...characterRoleOptions],
+        sortOrder: 0,
+      },
+      {
+        allowCreate: true,
+        group: "identity",
+        key: "location",
+        kind: "entity",
+        label: "Current location",
+        referenceTypes: ["location"],
+        sortOrder: 1,
+      },
+      {
+        allowCreate: true,
+        group: "identity",
+        key: "faction",
+        kind: "entity",
+        label: "Faction",
+        referenceTypes: ["faction"],
+        sortOrder: 2,
+      },
+      {
+        group: "description",
+        key: "species",
+        kind: "text",
+        label: "Species",
+        sortOrder: 0,
+      },
+      {
+        group: "description",
+        key: "occupation",
+        kind: "text",
+        label: "Occupation",
+        sortOrder: 1,
+      },
+      {
+        group: "description",
+        key: "attitude",
+        kind: "select",
+        label: "Attitude",
+        options: [...attitudeOptions],
+        sortOrder: 2,
+      },
+      {
+        group: "description",
+        key: "appearance",
+        kind: "textarea",
+        label: "Appearance",
+        sortOrder: 3,
+      },
+      {
+        group: "description",
+        key: "personality",
+        kind: "textarea",
+        label: "Personality",
+        sortOrder: 4,
+      },
+      {
+        group: "description",
+        key: "backstory",
+        kind: "textarea",
+        label: "Backstory",
+        sortOrder: 5,
+      },
+      {
+        group: "combat",
+        key: "currentHp",
+        kind: "counter",
+        label: "Current HP",
+        min: 0,
+        sortOrder: 10,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "maxHp",
+        kind: "number",
+        label: "Max HP",
+        min: 0,
+        sortOrder: 11,
+        step: 1,
+      },
+      {
+        defaultValue: "0",
+        group: "combat",
+        key: "tempHp",
+        kind: "counter",
+        label: "Temp HP",
+        min: 0,
+        sortOrder: 12,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "armorClass",
+        kind: "number",
+        label: "AC",
+        min: 0,
+        sortOrder: 13,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "initiativeModifier",
+        kind: "number",
+        label: "Initiative",
+        sortOrder: 14,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "speed",
+        kind: "text",
+        label: "Speed",
+        sortOrder: 15,
+      },
+      {
+        group: "combat",
+        key: "senses",
+        kind: "text",
+        label: "Senses",
+        sortOrder: 16,
+      },
+      {
+        group: "combat",
+        key: "conditions",
+        kind: "multiselect",
+        label: "Conditions",
+        options: [...conditionOptions],
+        sortOrder: 17,
+      },
+      {
+        group: "combat",
+        key: "resources",
+        kind: "textarea",
+        label: "Resources",
+        sortOrder: 18,
+      },
+      {
+        group: "combat",
+        key: "spellcasting",
+        kind: "textarea",
+        label: "Spellcasting",
+        sortOrder: 19,
+      },
+      {
+        group: "sessionOps",
+        key: "encounterRole",
+        kind: "select",
+        label: "Encounter role",
+        options: [...encounterRoleOptions],
+        sortOrder: 30,
+      },
+      {
+        group: "sessionOps",
+        key: "tactics",
+        kind: "textarea",
+        label: "Tactics",
+        sortOrder: 31,
+      },
+      {
+        group: "sessionOps",
+        key: "hooks",
+        kind: "textarea",
+        label: "Hooks",
+        sortOrder: 32,
+      },
+      {
+        defaultValue: "seed",
+        group: "sessionOps",
+        key: "prepStatus",
+        kind: "select",
+        label: "Prep status",
+        options: [...prepStatusFieldOptions],
+        sortOrder: 33,
+      },
+      {
+        defaultValue: "false",
+        group: "sessionOps",
+        key: "relevantNextSession",
+        kind: "checkbox",
+        label: "Relevant next session",
+        sortOrder: 34,
+      },
+      {
+        group: "secrets",
+        key: "secrets",
+        kind: "textarea",
+        label: "Secrets",
+        sortOrder: 40,
+      },
+      {
+        group: "playerFacing",
+        key: "playerDescription",
+        kind: "textarea",
+        label: "Player-facing description",
+        sortOrder: 50,
+      },
     ],
     key: "character",
     name: "Character",
@@ -133,9 +589,110 @@ export const coreEntityTypeDefinitions = [
   {
     description: "Settlements, rooms, regions, landmarks, and planes.",
     fields: [
-      { key: "kind", label: "Kind" },
-      { key: "region", label: "Region" },
-      { key: "mood", label: "Mood" },
+      {
+        group: "identity",
+        key: "kind",
+        kind: "select",
+        label: "Kind",
+        options: [...locationKindOptions],
+        sortOrder: 0,
+      },
+      {
+        allowCreate: true,
+        group: "identity",
+        key: "region",
+        kind: "entity",
+        label: "Region",
+        referenceTypes: ["location"],
+        sortOrder: 1,
+      },
+      {
+        group: "description",
+        key: "description",
+        kind: "textarea",
+        label: "Description",
+        sortOrder: 0,
+      },
+      {
+        group: "description",
+        key: "mood",
+        kind: "text",
+        label: "Mood",
+        sortOrder: 1,
+      },
+      {
+        group: "description",
+        key: "history",
+        kind: "textarea",
+        label: "History",
+        sortOrder: 2,
+      },
+      {
+        group: "description",
+        key: "notableFeatures",
+        kind: "text",
+        label: "Notable features",
+        sortOrder: 3,
+      },
+      {
+        defaultValue: "seed",
+        group: "sessionOps",
+        key: "prepStatus",
+        kind: "select",
+        label: "Prep status",
+        options: [...prepStatusFieldOptions],
+        sortOrder: 10,
+      },
+      {
+        defaultValue: "false",
+        group: "sessionOps",
+        key: "relevantNextSession",
+        kind: "checkbox",
+        label: "Relevant next session",
+        sortOrder: 11,
+      },
+      {
+        group: "sessionOps",
+        key: "hazards",
+        kind: "textarea",
+        label: "Hazards",
+        sortOrder: 12,
+      },
+      {
+        group: "sessionOps",
+        key: "encounters",
+        kind: "textarea",
+        label: "Encounters",
+        sortOrder: 13,
+      },
+      {
+        group: "sessionOps",
+        key: "treasure",
+        kind: "textarea",
+        label: "Treasure",
+        sortOrder: 14,
+      },
+      {
+        group: "sessionOps",
+        key: "clues",
+        kind: "textarea",
+        label: "Clues",
+        sortOrder: 15,
+      },
+      {
+        group: "playerFacing",
+        key: "playerDescription",
+        kind: "textarea",
+        label: "Player description",
+        sortOrder: 30,
+      },
+      {
+        group: "secrets",
+        key: "secrets",
+        kind: "textarea",
+        label: "Secrets",
+        sortOrder: 40,
+      },
     ],
     key: "location",
     name: "Location",
@@ -143,9 +700,99 @@ export const coreEntityTypeDefinitions = [
   {
     description: "Guilds, houses, cults, crews, governments, and alliances.",
     fields: [
-      { key: "agenda", label: "Agenda", multiline: true },
-      { key: "influence", label: "Influence" },
-      { key: "leader", label: "Leader" },
+      {
+        allowCreate: true,
+        group: "identity",
+        key: "leader",
+        kind: "entity",
+        label: "Leader",
+        referenceTypes: ["character"],
+        sortOrder: 0,
+      },
+      {
+        group: "description",
+        key: "description",
+        kind: "textarea",
+        label: "Description",
+        sortOrder: 0,
+      },
+      {
+        group: "description",
+        key: "goals",
+        kind: "textarea",
+        label: "Goals",
+        sortOrder: 1,
+      },
+      {
+        group: "description",
+        key: "reputation",
+        kind: "text",
+        label: "Reputation",
+        sortOrder: 2,
+      },
+      {
+        group: "description",
+        key: "motto",
+        kind: "text",
+        label: "Motto / symbol",
+        sortOrder: 3,
+      },
+      {
+        group: "sessionOps",
+        key: "influence",
+        kind: "counter",
+        label: "Influence",
+        min: 0,
+        sortOrder: 10,
+        step: 1,
+      },
+      {
+        group: "sessionOps",
+        key: "alliesEnemies",
+        kind: "textarea",
+        label: "Allies / enemies",
+        sortOrder: 11,
+      },
+      {
+        group: "sessionOps",
+        key: "currentMoves",
+        kind: "textarea",
+        label: "Current moves",
+        sortOrder: 12,
+      },
+      {
+        group: "sessionOps",
+        key: "clock",
+        kind: "counter",
+        label: "Clock / timer",
+        min: 0,
+        sortOrder: 13,
+        step: 1,
+      },
+      {
+        defaultValue: "seed",
+        group: "sessionOps",
+        key: "prepStatus",
+        kind: "select",
+        label: "Prep status",
+        options: [...prepStatusFieldOptions],
+        sortOrder: 14,
+      },
+      {
+        defaultValue: "false",
+        group: "sessionOps",
+        key: "relevantNextSession",
+        kind: "checkbox",
+        label: "Relevant next session",
+        sortOrder: 15,
+      },
+      {
+        group: "secrets",
+        key: "secrets",
+        kind: "textarea",
+        label: "Secrets",
+        sortOrder: 30,
+      },
     ],
     key: "faction",
     name: "Faction",
@@ -153,9 +800,124 @@ export const coreEntityTypeDefinitions = [
   {
     description: "Objects, relics, equipment, treasure, and strange devices.",
     fields: [
-      { key: "kind", label: "Kind" },
-      { key: "owner", label: "Owner" },
-      { key: "properties", label: "Properties", multiline: true },
+      {
+        group: "identity",
+        key: "kind",
+        kind: "text",
+        label: "Kind",
+        sortOrder: 0,
+      },
+      {
+        allowCreate: true,
+        group: "identity",
+        key: "owner",
+        kind: "entity",
+        label: "Owner",
+        referenceTypes: ["character", "faction"],
+        sortOrder: 1,
+      },
+      {
+        allowCreate: true,
+        group: "identity",
+        key: "location",
+        kind: "entity",
+        label: "Location",
+        referenceTypes: ["location"],
+        sortOrder: 2,
+      },
+      {
+        group: "identity",
+        key: "rarity",
+        kind: "select",
+        label: "Rarity",
+        options: [...itemRarityOptions],
+        sortOrder: 3,
+      },
+      {
+        group: "identity",
+        key: "value",
+        kind: "text",
+        label: "Value",
+        sortOrder: 4,
+      },
+      {
+        group: "description",
+        key: "description",
+        kind: "textarea",
+        label: "Description",
+        sortOrder: 0,
+      },
+      {
+        group: "description",
+        key: "history",
+        kind: "textarea",
+        label: "History",
+        sortOrder: 1,
+      },
+      {
+        group: "combat",
+        key: "charges",
+        kind: "counter",
+        label: "Charges / uses",
+        min: 0,
+        sortOrder: 10,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "maxCharges",
+        kind: "number",
+        label: "Max charges",
+        min: 0,
+        sortOrder: 11,
+        step: 1,
+      },
+      {
+        defaultValue: "false",
+        group: "combat",
+        key: "attunement",
+        kind: "checkbox",
+        label: "Attunement",
+        sortOrder: 12,
+      },
+      {
+        group: "combat",
+        key: "effectSummary",
+        kind: "textarea",
+        label: "Effect summary",
+        sortOrder: 13,
+      },
+      {
+        defaultValue: "secret",
+        group: "playerFacing",
+        key: "revealState",
+        kind: "select",
+        label: "Reveal state",
+        options: [...revealStateOptions],
+        sortOrder: 20,
+      },
+      {
+        group: "playerFacing",
+        key: "playerDescription",
+        kind: "textarea",
+        label: "Player description",
+        sortOrder: 21,
+      },
+      {
+        group: "secrets",
+        key: "curseSecret",
+        kind: "textarea",
+        label: "Curse / secret",
+        sortOrder: 30,
+      },
+      {
+        defaultValue: "false",
+        group: "sessionOps",
+        key: "relevantNextSession",
+        kind: "checkbox",
+        label: "Relevant next session",
+        sortOrder: 40,
+      },
     ],
     key: "item",
     name: "Item",
@@ -163,9 +925,54 @@ export const coreEntityTypeDefinitions = [
   {
     description: "History, rumors, mysteries, prophecies, and setting canon.",
     fields: [
-      { key: "topic", label: "Topic" },
-      { key: "source", label: "Source" },
-      { key: "truth", label: "Known truth", multiline: true },
+      { group: "identity", key: "topic", kind: "text", label: "Topic", sortOrder: 0 },
+      { group: "identity", key: "source", kind: "text", label: "Source", sortOrder: 1 },
+      {
+        allowCreate: false,
+        group: "identity",
+        key: "linkedEntity",
+        kind: "entity",
+        label: "Linked entity",
+        referenceTypes: [...entityTypeKeys],
+        sortOrder: 2,
+      },
+      {
+        group: "description",
+        key: "content",
+        kind: "textarea",
+        label: "Content",
+        sortOrder: 0,
+      },
+      {
+        group: "sessionOps",
+        key: "relevance",
+        kind: "select",
+        label: "Relevance",
+        options: [...relevanceFieldOptions],
+        sortOrder: 10,
+      },
+      {
+        defaultValue: "false",
+        group: "sessionOps",
+        key: "relevantNextSession",
+        kind: "checkbox",
+        label: "Relevant next session",
+        sortOrder: 11,
+      },
+      {
+        group: "playerFacing",
+        key: "tableSummary",
+        kind: "textarea",
+        label: "Table-facing summary",
+        sortOrder: 20,
+      },
+      {
+        group: "secrets",
+        key: "truth",
+        kind: "textarea",
+        label: "Known truth",
+        sortOrder: 30,
+      },
     ],
     key: "lore",
     name: "Lore",
@@ -173,9 +980,84 @@ export const coreEntityTypeDefinitions = [
   {
     description: "Handouts, letters, journals, contracts, and in-world text.",
     fields: [
-      { key: "documentType", label: "Document type" },
-      { key: "author", label: "Author" },
-      { key: "text", label: "Text", multiline: true },
+      {
+        group: "identity",
+        key: "documentType",
+        kind: "text",
+        label: "Document type",
+        sortOrder: 0,
+      },
+      {
+        allowCreate: true,
+        group: "identity",
+        key: "author",
+        kind: "entity",
+        label: "Author",
+        referenceTypes: ["character", "faction"],
+        sortOrder: 1,
+      },
+      {
+        allowCreate: false,
+        group: "identity",
+        key: "linkedEntity",
+        kind: "entity",
+        label: "Linked entity",
+        referenceTypes: [...entityTypeKeys],
+        sortOrder: 2,
+      },
+      {
+        group: "description",
+        key: "description",
+        kind: "textarea",
+        label: "Description",
+        sortOrder: 0,
+      },
+      {
+        group: "sessionOps",
+        key: "relevance",
+        kind: "select",
+        label: "Relevance",
+        options: [...relevanceFieldOptions],
+        sortOrder: 10,
+      },
+      {
+        defaultValue: "false",
+        group: "sessionOps",
+        key: "relevantNextSession",
+        kind: "checkbox",
+        label: "Relevant next session",
+        sortOrder: 11,
+      },
+      {
+        defaultValue: "secret",
+        group: "playerFacing",
+        key: "revealState",
+        kind: "select",
+        label: "Reveal state",
+        options: [...revealStateOptions],
+        sortOrder: 20,
+      },
+      {
+        group: "playerFacing",
+        key: "handoutSummary",
+        kind: "textarea",
+        label: "Handout summary",
+        sortOrder: 21,
+      },
+      {
+        group: "playerFacing",
+        key: "text",
+        kind: "textarea",
+        label: "Text",
+        sortOrder: 22,
+      },
+      {
+        group: "secrets",
+        key: "secrets",
+        kind: "textarea",
+        label: "Secrets",
+        sortOrder: 30,
+      },
     ],
     key: "document",
     name: "Document",
@@ -183,9 +1065,17 @@ export const coreEntityTypeDefinitions = [
   {
     description: "Table rulings, system notes, safety tools, and procedures.",
     fields: [
-      { key: "category", label: "Category" },
-      { key: "trigger", label: "When it applies" },
-      { key: "ruling", label: "Ruling", multiline: true },
+      { group: "identity", key: "category", kind: "text", label: "Category", sortOrder: 0 },
+      { group: "identity", key: "source", kind: "text", label: "Source", sortOrder: 1 },
+      { group: "sessionOps", key: "trigger", kind: "textarea", label: "Trigger", sortOrder: 10 },
+      { group: "sessionOps", key: "ruling", kind: "textarea", label: "Ruling", sortOrder: 11 },
+      {
+        group: "playerFacing",
+        key: "tableSummary",
+        kind: "textarea",
+        label: "Table-facing summary",
+        sortOrder: 20,
+      },
     ],
     key: "rule",
     name: "Rule",
@@ -193,31 +1083,56 @@ export const coreEntityTypeDefinitions = [
   {
     description: "Loose prep, reminders, session fragments, and scratch ideas.",
     fields: [
-      { key: "topic", label: "Topic" },
-      { key: "nextStep", label: "Next step" },
+      { group: "identity", key: "topic", kind: "text", label: "Topic", sortOrder: 0 },
+      {
+        allowCreate: false,
+        group: "identity",
+        key: "linkedEntity",
+        kind: "entity",
+        label: "Linked entity",
+        referenceTypes: [...entityTypeKeys],
+        sortOrder: 1,
+      },
+      {
+        group: "sessionOps",
+        key: "relevance",
+        kind: "select",
+        label: "Relevance",
+        options: [...relevanceFieldOptions],
+        sortOrder: 10,
+      },
+      {
+        defaultValue: "false",
+        group: "sessionOps",
+        key: "relevantNextSession",
+        kind: "checkbox",
+        label: "Relevant next session",
+        sortOrder: 11,
+      },
+      { group: "sessionOps", key: "nextStep", kind: "text", label: "Next step", sortOrder: 12 },
+      {
+        group: "secrets",
+        key: "privateScratch",
+        kind: "textarea",
+        label: "Private scratch",
+        sortOrder: 30,
+      },
     ],
     key: "note",
     name: "Note",
   },
 ] as const satisfies CoreEntityTypeDefinition[];
 
-export const entityTypeKeySchema = z.enum(entityTypeKeys);
-
 const entityTextFieldValueSchema = z.object({
-  key: z
-    .string()
-    .trim()
-    .min(1)
-    .max(80)
-    .regex(/^[a-zA-Z][a-zA-Z0-9._-]*$/),
-  value: z.string().trim().max(4_000).default(""),
+  key: fieldKeySchema,
+  value: z.string().trim().max(20_000).default(""),
 });
 
 const entityInputBaseSchema = z
   .object({
     aliases: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
     dmNotes: z.string().trim().max(20_000).default(""),
-    fields: z.array(entityTextFieldValueSchema).max(32).default([]),
+    fields: z.array(entityTextFieldValueSchema).max(96).default([]),
     summary: z.string().trim().max(5_000).default(""),
     tags: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
     title: z.string().trim().min(2).max(160),
@@ -252,6 +1167,24 @@ export const updateEntityInputSchema = entityInputBaseSchema.extend({
 export type CreateEntityInput = z.input<typeof createEntityInputSchema>;
 export type UpdateEntityInput = z.input<typeof updateEntityInputSchema>;
 export type EntityTextFieldValue = z.infer<typeof entityTextFieldValueSchema>;
+
+export const createCustomEntityTypeInputSchema = z.object({
+  campaignId: z.uuid(),
+  description: z.string().trim().max(500).default(""),
+  fields: entityFieldDefinitionsSchema.default([]),
+  name: z.string().trim().min(2).max(80),
+});
+
+export const updateCustomEntityTypeInputSchema = z.object({
+  campaignId: z.uuid(),
+  description: z.string().trim().max(500).default(""),
+  entityTypeId: z.uuid(),
+  fields: entityFieldDefinitionsSchema.default([]),
+  name: z.string().trim().min(2).max(80),
+});
+
+export type CreateCustomEntityTypeInput = z.input<typeof createCustomEntityTypeInputSchema>;
+export type UpdateCustomEntityTypeInput = z.input<typeof updateCustomEntityTypeInputSchema>;
 
 export type WikiLink = {
   label?: string;
@@ -290,6 +1223,59 @@ export function parseWikiLinks(input: string): WikiLink[] {
   return links;
 }
 
+export function validateEntityFieldDefinitions(fields: readonly EntityFieldDefinition[]) {
+  return entityFieldDefinitionsSchema.parse(fields);
+}
+
+export function normalizeEntityFieldValue(
+  definition: EntityFieldDefinition,
+  value: string | undefined,
+) {
+  const rawValue = value?.trim() ?? "";
+
+  switch (definition.kind) {
+    case "checkbox":
+      return isTruthyFieldValue(rawValue) ? "true" : "false";
+    case "counter":
+    case "number":
+      return normalizeNumericFieldValue(definition, rawValue);
+    case "entity":
+      return normalizeEntityReferenceValue(rawValue);
+    case "multiselect":
+      return normalizeMultiselectFieldValue(definition, rawValue);
+    case "select":
+      return normalizeSelectFieldValue(definition, rawValue);
+    case "textarea":
+    case "text":
+      return rawValue || definition.defaultValue || "";
+  }
+}
+
+export function normalizeEntityReferenceValue(input: string) {
+  const trimmed = input.trim();
+
+  if (!trimmed) {
+    return "";
+  }
+
+  const firstLink = parseWikiLinks(trimmed)[0];
+  const target = firstLink?.target ?? trimmed.replace(/^\[\[/, "").replace(/\]\]$/, "").trim();
+
+  return target ? `[[${target}]]` : "";
+}
+
+export function readEntityReferenceTarget(input: string) {
+  const trimmed = input.trim();
+
+  if (!trimmed) {
+    return "";
+  }
+
+  return (
+    parseWikiLinks(trimmed)[0]?.target ?? trimmed.replace(/^\[\[/, "").replace(/\]\]$/, "").trim()
+  );
+}
+
 export function canViewCampaignEntities(role: CampaignRole) {
   return roleCan(role, "entity:view");
 }
@@ -321,4 +1307,111 @@ function addDuplicateIssues(path: "aliases" | "tags", values: string[], ctx: z.R
 
     seen.set(lookupKey, index);
   });
+}
+
+function addDuplicateIssuesToValues(
+  label: string,
+  values: string[],
+  ctx: z.RefinementCtx,
+  basePath?: Array<string | number>,
+) {
+  const seen = new Map<string, number>();
+
+  values.forEach((value, index) => {
+    const lookupKey = normalizeEntityLookupKey(value);
+    const existingIndex = seen.get(lookupKey);
+
+    if (existingIndex !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Duplicate ${label}.`,
+        path: basePath ? [...basePath, index] : [index, "key"],
+      });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Duplicate ${label}.`,
+        path: basePath ? [...basePath, existingIndex] : [existingIndex, "key"],
+      });
+      return;
+    }
+
+    seen.set(lookupKey, index);
+  });
+}
+
+function normalizeNumericFieldValue(definition: EntityFieldDefinition, value: string) {
+  if (!value) {
+    return definition.defaultValue ?? "";
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isFinite(parsed)) {
+    return definition.defaultValue ?? "";
+  }
+
+  let normalized = definition.kind === "counter" ? Math.trunc(parsed) : parsed;
+
+  if (definition.min !== undefined) {
+    normalized = Math.max(definition.min, normalized);
+  }
+
+  if (definition.max !== undefined) {
+    normalized = Math.min(definition.max, normalized);
+  }
+
+  return String(normalized);
+}
+
+function normalizeSelectFieldValue(definition: EntityFieldDefinition, value: string) {
+  if (!value) {
+    return definition.defaultValue ?? "";
+  }
+
+  const matchingOption = findMatchingFieldOption(definition, value);
+
+  return matchingOption?.value ?? value;
+}
+
+function normalizeMultiselectFieldValue(definition: EntityFieldDefinition, value: string) {
+  if (!value) {
+    return definition.defaultValue ?? "";
+  }
+
+  const normalizedValues: string[] = [];
+  const seen = new Set<string>();
+
+  for (const entry of value.split(/[\n,]+/)) {
+    const trimmed = entry.trim();
+
+    if (!trimmed) {
+      continue;
+    }
+
+    const optionValue = findMatchingFieldOption(definition, trimmed)?.value ?? trimmed;
+    const lookupKey = normalizeEntityLookupKey(optionValue);
+
+    if (seen.has(lookupKey)) {
+      continue;
+    }
+
+    seen.add(lookupKey);
+    normalizedValues.push(optionValue);
+  }
+
+  return normalizedValues.join("\n");
+}
+
+function findMatchingFieldOption(definition: EntityFieldDefinition, value: string) {
+  const lookupKey = normalizeEntityLookupKey(value);
+
+  return definition.options?.find(
+    (option) =>
+      normalizeEntityLookupKey(option.value) === lookupKey ||
+      normalizeEntityLookupKey(option.label) === lookupKey,
+  );
+}
+
+function isTruthyFieldValue(value: string) {
+  return ["1", "on", "true", "yes"].includes(value.toLocaleLowerCase());
 }

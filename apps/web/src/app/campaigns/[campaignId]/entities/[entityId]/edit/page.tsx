@@ -1,4 +1,9 @@
-import { getCampaignForUser, getEntityForUser, listEntityTypesForCampaign } from "@realmory/db";
+import {
+  getCampaignForUser,
+  getEntityForUser,
+  listEntitiesForUser,
+  listEntityTypesForCampaign,
+} from "@realmory/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -20,7 +25,7 @@ export const dynamic = "force-dynamic";
 export default async function EditEntityPage({ params }: EditEntityPageProps) {
   const { campaignId, entityId } = await params;
   const session = await requireCurrentSession();
-  const [campaign, entity, entityTypes] = await Promise.all([
+  const [campaign, entity, entityTypes, entityOptions] = await Promise.all([
     getCampaignForUser({
       campaignId,
       userId: session.user.id,
@@ -31,6 +36,10 @@ export default async function EditEntityPage({ params }: EditEntityPageProps) {
       userId: session.user.id,
     }),
     listEntityTypesForCampaign({
+      campaignId,
+      userId: session.user.id,
+    }),
+    listEntitiesForUser({
       campaignId,
       userId: session.user.id,
     }),
@@ -78,6 +87,7 @@ export default async function EditEntityPage({ params }: EditEntityPageProps) {
           action={updateEntityAction}
           campaignId={campaignId}
           entity={entity}
+          entityOptions={entityOptions.filter((option) => option.id !== entity.id)}
           entityTypes={entityTypes}
         />
       </section>
