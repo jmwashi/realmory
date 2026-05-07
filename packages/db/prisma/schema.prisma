@@ -15,21 +15,24 @@ enum MembershipRole {
 }
 
 model User {
-  id                String            @id @default(uuid())
-  name              String
-  email             String            @unique
-  emailVerified     Boolean           @default(false)
-  image             String?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  accounts          Account[]
-  sessions          Session[]
-  workspaceMembers  WorkspaceMember[]
-  campaignMembers   CampaignMember[]
-  createdWorkspaces Workspace[]       @relation("WorkspaceCreator")
-  createdCampaigns  Campaign[]        @relation("CampaignCreator")
-  createdEntities   Entity[]          @relation("EntityCreator")
-  updatedEntities   Entity[]          @relation("EntityUpdater")
+  id                      String            @id @default(uuid())
+  name                    String
+  email                   String            @unique
+  emailVerified           Boolean           @default(false)
+  image                   String?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+  accounts                Account[]
+  sessions                Session[]
+  workspaceMembers        WorkspaceMember[]
+  campaignMembers         CampaignMember[]
+  createdWorkspaces       Workspace[]       @relation("WorkspaceCreator")
+  createdCampaigns        Campaign[]        @relation("CampaignCreator")
+  createdEntities         Entity[]          @relation("EntityCreator")
+  updatedEntities         Entity[]          @relation("EntityUpdater")
+  createdCampaignSessions CampaignSession[] @relation("CampaignSessionCreator")
+  updatedCampaignSessions CampaignSession[] @relation("CampaignSessionUpdater")
+  diceRolls               DiceRollLog[]     @relation("DiceRollUser")
 
   @@map("user")
 }
@@ -111,25 +114,30 @@ model WorkspaceMember {
 }
 
 model Campaign {
-  id              String           @id @default(uuid())
+  id              String            @id @default(uuid())
   name            String
-  description     String           @default("")
-  systemKey       String           @default("system-agnostic")
+  description     String            @default("")
+  systemKey       String            @default("system-agnostic")
   workspaceId     String
-  workspace       Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace       Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   createdByUserId String
-  createdBy       User             @relation("CampaignCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  createdBy       User              @relation("CampaignCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  activeSessionId String?
+  activeSession   CampaignSession?  @relation("CampaignActiveSession", fields: [activeSessionId], references: [id], onDelete: SetNull)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
   entityAliases   EntityAlias[]
   entityLinks     EntityLink[]
   entityTags      EntityTag[]
   entityTypes     EntityType[]
   entities        Entity[]
   members         CampaignMember[]
+  sessions        CampaignSession[]
+  diceRolls       DiceRollLog[]     @relation("CampaignDiceRolls")
 
   @@index([workspaceId])
   @@index([createdByUserId])
+  @@index([activeSessionId])
   @@map("campaign")
 }
 
@@ -167,27 +175,29 @@ model EntityType {
 }
 
 model Entity {
-  id              String          @id @default(uuid())
-  campaignId      String
-  campaign        Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  typeId          String
-  type            EntityType      @relation(fields: [typeId], references: [id], onDelete: Restrict)
-  title           String
-  lookupKey       String
-  summary         String          @default("")
-  dmNotes         String          @default("")
-  archivedAt      DateTime?
-  createdByUserId String
-  createdBy       User            @relation("EntityCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  updatedByUserId String
-  updatedBy       User            @relation("EntityUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  aliases         EntityAlias[]
-  fields          EntityField[]
-  inboundLinks    EntityLink[]    @relation("EntityInboundLinks")
-  outboundLinks   EntityLink[]    @relation("EntityOutboundLinks")
-  taggings        EntityTagging[]
+  id                     String                 @id @default(uuid())
+  campaignId             String
+  campaign               Campaign               @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  typeId                 String
+  type                   EntityType             @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  title                  String
+  lookupKey              String
+  summary                String                 @default("")
+  dmNotes                String                 @default("")
+  archivedAt             DateTime?
+  createdByUserId        String
+  createdBy              User                   @relation("EntityCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedByUserId        String
+  updatedBy              User                   @relation("EntityUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  aliases                EntityAlias[]
+  fields                 EntityField[]
+  sessionReferences      SessionReference[]
+  encounterRosterEntries EncounterRosterEntry[]
+  inboundLinks           EntityLink[]           @relation("EntityInboundLinks")
+  outboundLinks          EntityLink[]           @relation("EntityOutboundLinks")
+  taggings               EntityTagging[]
 
   @@unique([campaignId, lookupKey])
   @@index([campaignId, typeId])
@@ -213,15 +223,15 @@ model EntityField {
 }
 
 model EntityAlias {
-  id        String   @id @default(uuid())
+  id         String   @id @default(uuid())
   campaignId String
-  campaign  Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  entityId  String
-  entity    Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
-  name      String
-  lookupKey String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  entityId   String
+  entity     Entity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  name       String
+  lookupKey  String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   @@unique([campaignId, lookupKey])
   @@index([entityId])
@@ -229,14 +239,14 @@ model EntityAlias {
 }
 
 model EntityTag {
-  id        String          @id @default(uuid())
+  id         String          @id @default(uuid())
   campaignId String
-  campaign  Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  name      String
-  lookupKey String
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  taggings  EntityTagging[]
+  campaign   Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  name       String
+  lookupKey  String
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  taggings   EntityTagging[]
 
   @@unique([campaignId, lookupKey])
   @@index([campaignId])
@@ -276,4 +286,118 @@ model EntityLink {
   @@index([campaignId, targetLookupKey])
   @@index([targetEntityId])
   @@map("entity_link")
+}
+
+model CampaignSession {
+  id                  String                 @id @default(uuid())
+  campaignId          String
+  campaign            Campaign               @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title               String
+  summary             String                 @default("")
+  status              String                 @default("planned")
+  scratchpad          String                 @default("")
+  scheduledAt         DateTime?
+  currentRound        Int                    @default(1)
+  activeRosterEntryId String?
+  activeRosterEntry   EncounterRosterEntry?  @relation("SessionActiveRosterEntry", fields: [activeRosterEntryId], references: [id], onDelete: SetNull)
+  createdByUserId     String
+  createdBy           User                   @relation("CampaignSessionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedByUserId     String
+  updatedBy           User                   @relation("CampaignSessionUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  scenes              SessionScene[]
+  references          SessionReference[]
+  encounterRoster     EncounterRosterEntry[] @relation("SessionEncounterRoster")
+  diceRolls           DiceRollLog[]     @relation("SessionDiceRolls")
+  activeCampaigns     Campaign[]        @relation("CampaignActiveSession")
+
+  @@index([campaignId])
+  @@index([campaignId, status])
+  @@index([createdByUserId])
+  @@index([updatedByUserId])
+  @@index([activeRosterEntryId])
+  @@map("campaign_session")
+}
+
+model SessionScene {
+  id         String             @id @default(uuid())
+  sessionId  String
+  session    CampaignSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  title      String
+  summary    String             @default("")
+  gmNotes    String             @default("")
+  boxedText  String             @default("")
+  sceneType  String             @default("freeform")
+  status     String             @default("planned")
+  sortOrder  Int                @default(0)
+  isActive   Boolean            @default(false)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  references SessionReference[]
+
+  @@index([sessionId, sortOrder])
+  @@index([sessionId, isActive])
+  @@map("session_scene")
+}
+
+model SessionReference {
+  id        String          @id @default(uuid())
+  sessionId String
+  session   CampaignSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sceneId   String?
+  scene     SessionScene?   @relation(fields: [sceneId], references: [id], onDelete: SetNull)
+  entityId  String
+  entity    Entity          @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  note      String          @default("")
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([sceneId, entityId])
+  @@index([sceneId])
+  @@index([sessionId])
+  @@index([entityId])
+  @@map("session_reference")
+}
+
+model EncounterRosterEntry {
+  id                String            @id @default(uuid())
+  sessionId         String
+  session           CampaignSession   @relation("SessionEncounterRoster", fields: [sessionId], references: [id], onDelete: Cascade)
+  entityId          String?
+  entity            Entity?           @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  label             String
+  initiative        Int?
+  sortOrder         Int               @default(0)
+  notes             String            @default("")
+  isDefeated        Boolean           @default(false)
+  isHidden          Boolean           @default(false)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  activeForSessions CampaignSession[] @relation("SessionActiveRosterEntry")
+
+  @@index([sessionId, sortOrder])
+  @@index([sessionId, initiative])
+  @@index([entityId])
+  @@map("encounter_roster_entry")
+}
+
+model DiceRollLog {
+  id             String           @id @default(uuid())
+  campaignId     String
+  campaign       Campaign         @relation("CampaignDiceRolls", fields: [campaignId], references: [id], onDelete: Cascade)
+  sessionId      String?
+  session        CampaignSession? @relation("SessionDiceRolls", fields: [sessionId], references: [id], onDelete: Cascade)
+  notation       String
+  total          Float
+  breakdown      String
+  label          String           @default("")
+  rolledByUserId String?
+  rolledBy       User?            @relation("DiceRollUser", fields: [rolledByUserId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+
+  @@index([campaignId, createdAt])
+  @@index([sessionId, createdAt])
+  @@index([rolledByUserId])
+  @@map("dice_roll_log")
 }

@@ -2,19 +2,23 @@ import {
   countEntitiesByType,
   getCampaignForUser,
   getUnresolvedEntityLinks,
+  listCampaignsForUser,
   listEntitiesForUser,
   listEntityTagsForCampaign,
   listEntityTypesForCampaign,
   type EntityFieldSummary,
   type EntitySummary,
 } from "@realmory/db";
-import { databaseRoleToCampaignRole, prepStatusFieldOptions, roleCan } from "@realmory/domain";
+import { prepStatusFieldOptions } from "@realmory/domain";
+import { Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireCurrentSession } from "@/lib/auth";
+import { FlairDropCapFrame, FlairFleuron } from "@/components/flair";
 
-import { AppTopbar } from "../../app/app-topbar";
+import { AppShell } from "../../app/app-shell";
+import { TagFilter } from "./tag-filter";
 
 type CampaignPageProps = {
   params: Promise<{
@@ -32,6 +36,15 @@ type CampaignPageProps = {
 
 export const dynamic = "force-dynamic";
 
+const TYPE_TONES: Record<string, string> = {
+  character: "brass",
+  location: "slate",
+  item: "",
+  faction: "rust",
+  lore: "brass",
+  note: "slate",
+};
+
 export default async function CampaignPage({ params, searchParams }: CampaignPageProps) {
   const { campaignId } = await params;
   const search = searchParams ? await searchParams : {};
@@ -45,7 +58,6 @@ export default async function CampaignPage({ params, searchParams }: CampaignPag
     notFound();
   }
 
-  const role = databaseRoleToCampaignRole(campaign.memberRole);
   const entityTypes = await listEntityTypesForCampaign({
     campaignId,
     userId: session.user.id,
@@ -53,16 +65,19 @@ export default async function CampaignPage({ params, searchParams }: CampaignPag
   const selectedType = entityTypes.find((type) => type.key === search.type)?.key;
   const query = search.q?.trim() ?? "";
   const selectedPrepStatus = prepStatusFieldOptions.find((option) => option.value === search.prep);
-  const selectedTag = search.tag?.trim() ?? "";
+  const selectedTags = (search.tag ?? "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
   const onlyUnresolved = search.unresolved === "true";
   const relevantNextSession = search.next === "true";
-  const [entities, unresolvedLinks, tags, entityCounts] = await Promise.all([
+  const [entities, , tags, entityCounts, allCampaigns] = await Promise.all([
     listEntitiesForUser({
       campaignId,
       ...(selectedPrepStatus ? { prepStatus: selectedPrepStatus.value } : {}),
       query,
       ...(relevantNextSession ? { relevantNextSession: true } : {}),
-      ...(selectedTag ? { tag: selectedTag } : {}),
+      ...(selectedTags.length > 0 ? { tags: selectedTags } : {}),
       ...(selectedType ? { typeKey: selectedType } : {}),
       ...(onlyUnresolved ? { unresolvedOnly: true } : {}),
       userId: session.user.id,
@@ -79,272 +94,198 @@ export default async function CampaignPage({ params, searchParams }: CampaignPag
       campaignId,
       userId: session.user.id,
     }),
+    listCampaignsForUser(session.user.id),
   ]);
+  const totalEntities = Array.from(entityCounts.values()).reduce(
+    (total, count) => total + count,
+    0,
+  );
 
   return (
-    <main className="app-shell">
-      <AppTopbar
-        navItems={[
-          { href: "/app", label: "Campaigns" },
-          {
-            current: true,
-            href: `/campaigns/${campaign.campaignId}`,
-            label: campaign.campaignName,
-          },
-        ]}
+    <div className="r-root r-ledger" style={{ height: "100vh" }}>
+      <AppShell
         userEmail={session.user.email}
         userName={session.user.name}
-      />
+        campaignId={campaignId}
+        campaignName={campaign.campaignName}
+        campaigns={allCampaigns.map((c) => ({ id: c.campaignId, name: c.campaignName }))}
+        crumbs={["Library"]}
+      >
+        <div style={{ padding: "24px 32px 48px", maxWidth: 1280, margin: "0 auto", position: "relative" }}>
+          {/* Watermark */}
+          <div className="flair-watermark" style={{ top: 120, right: 80, color: "var(--brass)", opacity: 0.06 }}>
+            <FlairDropCapFrame size={110} />
+          </div>
 
-      <section aria-labelledby="campaign-title" className="campaign-command">
-        <div>
-          <p className="section-title">{campaign.workspaceName}</p>
-          <h1 className="hero-title" id="campaign-title">
-            {campaign.campaignName}
-          </h1>
-          <p className="hero-copy">
-            {campaign.description ||
-              "Build the private campaign memory: entries, aliases, tags, wiki links, backlinks, and loose threads."}
-          </p>
-        </div>
-
-        <div className="hero-actions">
-          <Link
-            className="realmory-button realmory-button--primary"
-            href={`/campaigns/${campaignId}/entities/new${selectedType ? `?type=${selectedType}` : ""}`}
-          >
-            New entity
-          </Link>
-          <Link className="realmory-button realmory-button--secondary" href="/app">
-            Back to campaigns
-          </Link>
-        </div>
-      </section>
-
-      <div className="workspace entity-workspace">
-        <section aria-labelledby="entity-library-title" className="panel entity-library-panel">
-          <div className="entity-library-header">
+          {/* Header */}
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 20 }}>
             <div>
-              <p className="section-title">Campaign entities</p>
-              <h2 id="entity-library-title">The world index</h2>
+              <h1 className="display" style={{ margin: 0, fontSize: 46, lineHeight: 1.02, color: "var(--ink)", letterSpacing: "-0.015em" }}>
+                The <em>Library</em>
+              </h1>
+              <div style={{ margin: "8px 0 4px", color: "var(--brass)" }}>
+                <FlairFleuron width={140} />
+              </div>
+              <p style={{ margin: "4px 0 0", color: "var(--ink-2)", fontSize: 13.5 }}>
+                {totalEntities} {totalEntities === 1 ? "entry" : "entries"} · linked, tagged, and ready to recall.
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Link href={`/campaigns/${campaignId}/entities/new`} className="btn primary" style={{ textDecoration: "none" }}>
+                <Plus size={13} /> New entry
+              </Link>
+            </div>
+          </div>
+
+          {/* Toolbar */}
+          <div className="panel" style={{ padding: "10px 12px", marginBottom: 16, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            {/* Type tabs */}
+            <div style={{ display: "flex", gap: 4, padding: 3, border: "1px solid var(--line)", borderRadius: 7, background: "var(--bg-2)" }}>
+              <TypeTab href={`/campaigns/${campaignId}`} active={!selectedType} label="All" count={totalEntities} />
+              {entityTypes.slice(0, 6).map((type) => (
+                <TypeTab
+                  key={type.key}
+                  href={`/campaigns/${campaignId}?type=${type.key}`}
+                  active={selectedType === type.key}
+                  label={type.name}
+                  count={entityCounts.get(type.key) ?? 0}
+                />
+              ))}
             </div>
 
-            <form action={`/campaigns/${campaignId}`} className="entity-search" method="get">
-              <input
-                aria-label="Search entities"
-                defaultValue={query}
-                name="q"
-                placeholder="Search titles, tags, notes"
-              />
-              <select
-                aria-label="Filter by entity type"
-                defaultValue={selectedType ?? ""}
-                name="type"
-              >
-                <option value="">All types</option>
-                {entityTypes.map((type) => (
-                  <option key={type.key} value={type.key}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-              <select aria-label="Filter by tag" defaultValue={selectedTag} name="tag">
-                <option value="">All tags</option>
-                {tags.map((tag) => (
-                  <option key={tag.id} value={tag.name}>
-                    #{tag.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Filter by prep status"
-                defaultValue={selectedPrepStatus?.value ?? ""}
-                name="prep"
-              >
-                <option value="">Any prep</option>
-                {prepStatusFieldOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <label className="entity-search-toggle">
+            <div style={{ flex: 1 }} />
+
+            {/* Tag filter popover */}
+            <TagFilter allTags={tags} campaignId={campaignId} />
+
+            {/* Search */}
+            <form action={`/campaigns/${campaignId}`} method="get" style={{ display: "flex", gap: 4, alignItems: "center" }}>
+              {selectedType && <input type="hidden" name="type" value={selectedType} />}
+              {selectedTags.length > 0 && <input type="hidden" name="tag" value={selectedTags.join(",")} />}
+              <div style={{ position: "relative" }}>
+                <Search size={12} style={{ position: "absolute", left: 8, top: "50%", transform: "translateY(-50%)", color: "var(--ink-4)" }} />
                 <input
-                  defaultChecked={relevantNextSession}
-                  name="next"
-                  type="checkbox"
-                  value="true"
+                  type="text"
+                  name="q"
+                  defaultValue={query}
+                  placeholder="Search…"
+                  style={{ width: 150, height: 28, fontSize: 12, paddingLeft: 26 }}
                 />
-                <span>Next session</span>
-              </label>
-              <label className="entity-search-toggle">
-                <input
-                  defaultChecked={onlyUnresolved}
-                  name="unresolved"
-                  type="checkbox"
-                  value="true"
-                />
-                <span>Unresolved</span>
-              </label>
-              <button className="realmory-button realmory-button--secondary" type="submit">
-                Search
-              </button>
+              </div>
             </form>
           </div>
 
-          {entities.length > 0 ? (
-            <div className="entity-grid">
-              {entities.map((entity) => (
-                <Link
-                  className="entity-card"
-                  href={`/campaigns/${campaignId}/entities/${entity.id}`}
-                  key={entity.id}
-                >
-                  <span className="entity-type-pill">{entity.type.name}</span>
-                  <strong>{entity.title}</strong>
-                  <p>{entity.summary ? stripWikiLinks(entity.summary) : "No summary yet."}</p>
-                  <EntityOperationalMeta entity={entity} />
-                  <EntityMeta aliases={entity.aliases} tags={entity.tags} />
-                </Link>
+          {/* Active filters feedback */}
+          {(query || selectedTags.length > 0 || onlyUnresolved || relevantNextSession) && (
+            <div style={{ display: "flex", gap: 6, marginBottom: 12, alignItems: "center" }}>
+              <span style={{ fontSize: 12, color: "var(--ink-3)" }}>
+                Showing {entities.length} result{entities.length !== 1 ? "s" : ""}
+              </span>
+              {query && <span className="chip" style={{ fontSize: 10 }}>&ldquo;{query}&rdquo;</span>}
+              {selectedTags.map((t) => (
+                <span key={t} className="chip" style={{ fontSize: 10 }}>{t}</span>
               ))}
-            </div>
-          ) : (
-            <div className="empty-state">
-              <p className="empty-state-title">No matching entities</p>
-              <p className="empty-state-copy">
-                Create the first character, location, clue, rule, or private note for this campaign.
-              </p>
               <Link
-                className="realmory-button realmory-button--primary"
-                href={`/campaigns/${campaignId}/entities/new`}
+                href={`/campaigns/${campaignId}${selectedType ? `?type=${selectedType}` : ""}`}
+                style={{ fontSize: 11, color: "var(--accent)", marginLeft: 4 }}
               >
-                New entity
+                Clear filters
               </Link>
             </div>
           )}
-        </section>
 
-        <aside className="side-stack">
-          <section className="panel compact-panel">
-            <p className="section-title">Access</p>
-            <div className="list">
-              <div className="list-row">
-                <div>
-                  <strong>Current role</strong>
-                  <span>{role}</span>
-                </div>
-                <span className="status">
-                  {roleCan(role, "campaign:manage") ? "Manage" : "Member"}
-                </span>
-              </div>
-              <div className="list-row">
-                <div>
-                  <strong>System pack</strong>
-                  <span>{campaign.systemKey}</span>
-                </div>
-                <span className="status">Ready</span>
-              </div>
+          {/* Entity Grid */}
+          {entities.length > 0 ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 12 }}>
+              {entities.map((entity) => (
+                <EntityCard key={entity.id} entity={entity} campaignId={campaignId} />
+              ))}
             </div>
-          </section>
-
-          <section className="panel compact-panel">
-            <div className="type-list-header">
-              <p className="section-title">Entity types</p>
-              <Link
-                className="type-create-button"
-                href={`/campaigns/${campaignId}/entity-types/new`}
-                title="Create custom type"
-              >
-                +
+          ) : (
+            <div className="panel" style={{ padding: 32, textAlign: "center" }}>
+              <div className="eyebrow" style={{ marginBottom: 8 }}>No matching entries</div>
+              <p style={{ margin: "0 0 16px", color: "var(--ink-2)", fontSize: 13.5 }}>
+                {query || selectedTags.length > 0
+                  ? "No entries match your current filters."
+                  : "Create the first character, location, or note for this campaign."}
+              </p>
+              <Link href={`/campaigns/${campaignId}/entities/new`} className="btn primary" style={{ textDecoration: "none" }}>
+                <Plus size={13} /> New entry
               </Link>
             </div>
-            <div className="type-list">
-              {entityTypes.map((type) => {
-                const count = entityCounts.get(type.key) ?? 0;
-                return (
-                  <div className="type-list-row" key={type.key}>
-                    <Link
-                      aria-current={selectedType === type.key ? "page" : undefined}
-                      className="type-list-link"
-                      href={`/campaigns/${campaignId}?type=${type.key}`}
-                    >
-                      <strong>
-                        {type.name}
-                        {count > 0 ? <span className="type-count">{count}</span> : null}
-                        {!type.isCore ? <span className="type-custom-badge">custom</span> : null}
-                      </strong>
-                      <span>{type.description}</span>
-                    </Link>
-                    <div className="type-list-actions">
-                      {!type.isCore && (
-                        <Link
-                          aria-label={`Edit ${type.name}`}
-                          className="type-create-button"
-                          href={`/campaigns/${campaignId}/entity-types/${type.id}/edit`}
-                          title={`Edit ${type.name}`}
-                        >
-                          &#9998;
-                        </Link>
-                      )}
-                      <Link
-                        aria-label={`Create ${type.name}`}
-                        className="type-create-button"
-                        href={`/campaigns/${campaignId}/entities/new?type=${type.key}`}
-                        title={`Create ${type.name}`}
-                      >
-                        +
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="panel compact-panel">
-            <p className="section-title">Unresolved links</p>
-            {unresolvedLinks.length > 0 ? (
-              <div className="unresolved-list">
-                {unresolvedLinks.slice(0, 6).map((link) => (
-                  <div className="unresolved-list-row" key={link.id}>
-                    <Link href={`/campaigns/${campaignId}/entities/${link.sourceEntityId}`}>
-                      <strong>{link.targetText}</strong>
-                      <span>from {link.sourceEntityTitle}</span>
-                    </Link>
-                    <Link
-                      aria-label={`Create ${link.targetText}`}
-                      className="type-create-button"
-                      href={`/campaigns/${campaignId}/entities/new?title=${encodeURIComponent(link.targetText)}`}
-                      title={`Create ${link.targetText}`}
-                    >
-                      +
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="quiet-copy">No loose wiki links yet.</p>
-            )}
-          </section>
-        </aside>
-      </div>
-    </main>
+          )}
+        </div>
+      </AppShell>
+    </div>
   );
 }
 
-function EntityOperationalMeta({ entity }: { entity: EntitySummary }) {
-  const chips = buildOperationalChips(entity.fields);
+function TypeTab({ href, active, label, count }: { href: string; active: boolean; label: string; count: number }) {
+  return (
+    <Link
+      href={href}
+      className="btn ghost sm"
+      style={{
+        background: active ? "var(--panel)" : "transparent",
+        borderColor: active ? "var(--line-2)" : "transparent",
+        color: active ? "var(--ink)" : "var(--ink-2)",
+        textTransform: "capitalize" as const,
+        height: 24,
+        padding: "0 10px",
+        fontSize: 11.5,
+        textDecoration: "none",
+      }}
+    >
+      {label}
+      <span className="mono" style={{ marginLeft: 6, color: "var(--ink-3)", fontSize: 10.5 }}>
+        {count}
+      </span>
+    </Link>
+  );
+}
 
-  if (chips.length === 0) {
-    return null;
-  }
+function EntityCard({ entity, campaignId }: { entity: EntitySummary; campaignId: string }) {
+  const tone = TYPE_TONES[entity.type.key] ?? "";
+  const chips = buildOperationalChips(entity.fields);
+  const summaryText = entity.summary ? stripWikiLinks(entity.summary) : null;
 
   return (
-    <span className="entity-operation-chips">
-      {chips.map((chip) => (
-        <span key={chip}>{chip}</span>
-      ))}
-    </span>
+    <Link
+      href={`/campaigns/${campaignId}/entities/${entity.id}`}
+      className="panel"
+      style={{
+        padding: 16, cursor: "pointer", display: "grid", gap: 10,
+        gridTemplateRows: "auto auto 1fr auto", textDecoration: "none", color: "inherit",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <span className={`pill ${tone}`}>{entity.type.name}</span>
+        {chips.length > 0 && (
+          <span className="mono" style={{ fontSize: 10.5, color: "var(--rust)" }}>
+            {chips[0]}
+          </span>
+        )}
+      </div>
+      <div>
+        <div style={{ fontSize: 16, fontWeight: 600, letterSpacing: "-0.01em" }}>{entity.title}</div>
+        {entity.aliases.length > 0 && (
+          <div style={{ fontSize: 11.5, color: "var(--ink-4)", marginTop: 1, fontStyle: "italic" }}>
+            {entity.aliases.slice(0, 2).join(", ")}
+          </div>
+        )}
+      </div>
+      <p style={{
+        margin: 0, color: "var(--ink-2)", fontSize: 12.5, lineHeight: 1.55,
+        display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" as const, overflow: "hidden",
+      }}>
+        {summaryText || "No summary yet."}
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap" as const, gap: 5 }}>
+        {entity.tags.slice(0, 3).map((t) => (
+          <span key={t} className="chip" style={{ padding: "1px 6px", fontSize: 10.5 }}>{t}</span>
+        ))}
+      </div>
+    </Link>
   );
 }
 
@@ -352,75 +293,16 @@ function buildOperationalChips(fields: EntityFieldSummary[]) {
   const fieldByKey = new Map(fields.map((field) => [field.key, field]));
   const currentHp = fieldByKey.get("currentHp")?.value;
   const maxHp = fieldByKey.get("maxHp")?.value;
-  const tempHp = fieldByKey.get("tempHp")?.value;
   const armorClass = fieldByKey.get("armorClass")?.value;
-  const charges = fieldByKey.get("charges")?.value;
-  const maxCharges = fieldByKey.get("maxCharges")?.value;
-  const prepStatus = getOptionLabel(fieldByKey.get("prepStatus"));
-  const conditions = formatMultiselectValue(fieldByKey.get("conditions"));
   const chips: string[] = [];
 
   if (currentHp || maxHp) {
-    chips.push(`HP ${currentHp || "?"}${maxHp ? `/${maxHp}` : ""}`);
+    chips.push(`HP ${currentHp || "?"}/${maxHp || "?"}`);
   }
-
-  if (tempHp && tempHp !== "0") {
-    chips.push(`Temp ${tempHp}`);
-  }
-
   if (armorClass) {
     chips.push(`AC ${armorClass}`);
   }
-
-  if (conditions) {
-    chips.push(conditions);
-  }
-
-  if (charges || maxCharges) {
-    chips.push(`Uses ${charges || "?"}${maxCharges ? `/${maxCharges}` : ""}`);
-  }
-
-  if (prepStatus) {
-    chips.push(prepStatus);
-  }
-
-  if (fieldByKey.get("relevantNextSession")?.value === "true") {
-    chips.push("Next session");
-  }
-
-  return chips.slice(0, 5);
-}
-
-function getOptionLabel(field: EntityFieldSummary | undefined) {
-  if (!field?.value) {
-    return "";
-  }
-
-  return field.options?.find((option) => option.value === field.value)?.label ?? field.value;
-}
-
-function formatMultiselectValue(field: EntityFieldSummary | undefined) {
-  if (!field?.value) {
-    return "";
-  }
-
-  const labels = field.value
-    .split("\n")
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .map((value) => field.options?.find((option) => option.value === value)?.label ?? value);
-
-  return labels.join(", ");
-}
-
-function EntityMeta({ aliases, tags }: { aliases: string[]; tags: string[] }) {
-  const meta = [...tags.map((tag) => `#${tag}`), ...aliases.map((alias) => alias)];
-
-  if (meta.length === 0) {
-    return <span className="entity-card-meta">No aliases or tags</span>;
-  }
-
-  return <span className="entity-card-meta">{meta.slice(0, 4).join(" · ")}</span>;
+  return chips.slice(0, 3);
 }
 
 function stripWikiLinks(text: string): string {

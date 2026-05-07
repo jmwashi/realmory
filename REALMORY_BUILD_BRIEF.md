@@ -381,14 +381,57 @@ New files created:
 - `apps/web/src/app/campaigns/[campaignId]/entities/wiki-link-preview.tsx` — Client component for hover preview cards on wiki links.
 - `packages/db/prisma/migrations/20260506200000_add_entity_type_is_core/migration.sql` — Migration adding `is_core` column.
 
+Visual redesign completed on `core/dnd-operational-templates` (May 2026):
+
+- Full visual redesign implemented from `realmory-design/` design prototype bundle.
+- Three theme variants defined (Atlas — petrol & brass, Ledger — ivory & ink, Cinder — near-black & ember). Ledger is the active/default theme; toggle shows all three but they all render Ledger until remaining themes are implemented.
+- Design source files live in `realmory-design/project/` (HTML/CSS/JS prototypes, not production code — used as reference only).
+- Font stack changed: Inter Tight (body), Instrument Serif (display/serif), JetBrains Mono (mono). Loaded via `next/font/google`.
+- Layout shifted from topbar-only to **sidebar + topbar**: 240px sidebar with brand, campaign switcher, navigation, library sub-nav, sessions sub-nav, and user footer; 52px topbar with breadcrumbs, search, and action buttons.
+- Four primary app screens fully implemented from design mockups:
+  - **Dashboard** (`/app`): Session prep overview, threads in motion, recent entities, party panel.
+  - **Library** (`/campaigns/[id]`): Filter toolbar, grid/list toggle, 3-column entity cards.
+  - **Entity Detail** (`/campaigns/[id]/entities/[id]`): Portrait + vitals + stat block + description + right rail.
+  - **Cockpit** (`/campaigns/[id]/sessions/[id]`): Initiative tracker + scene/scratchpad + dice roller/pinned refs.
+- Where backend data doesn't exist yet (initiative, dice rolls, scene state), hardcoded sample data from the design prototype is used so the UI is complete and interactive.
+- Ledger-specific decorative flair: gilded double-frame panels, ❦ fleuron ornaments on eyebrow labels, Instrument Serif display headings with ruled double-line ::after, illuminated drop caps, parchment texture background.
+- CSS design system uses variables: `--bg`, `--bg-2`, `--panel`, `--panel-2`, `--line`, `--line-2`, `--ink` through `--ink-4`, `--accent`/`--accent-2`/`--accent-tint`, `--brass`/`--brass-tint`, `--rust`/`--rust-tint`, `--slate`/`--slate-tint`, `--shadow`, `--grid`.
+- Component classes: `.panel`, `.btn`/`.btn.primary`/`.btn.ghost`/`.btn.sm`, `.chip`, `.pill`/`.pill.brass`/`.pill.rust`/`.pill.slate`/`.pill.muted`, `.eyebrow`, `.mono`, `.display`, `.drop-cap`.
+
+New files created in visual redesign:
+- `apps/web/src/app/app/app-sidebar.tsx` — Client component for sidebar navigation.
+- `apps/web/src/app/app/app-shell.tsx` — Layout wrapper providing sidebar + main grid.
+- `apps/web/src/components/flair.tsx` — Decorative SVG components (FlairFleuron, FlairDropCapFrame, FlairDoubleRule).
+
+DnD operational templates and combat toggle (on `core/dnd-operational-templates`):
+
+- **Combat-ready toggle**: Characters now have a `combatReady` checkbox field (identity group). When enabled, the character gets a full 5e-style stat block on the entity view page. When disabled, combat fields are hidden from both form and view — useful for lore/background NPCs.
+- **5e ability scores**: Six dedicated numeric fields (STR, DEX, CON, INT, WIS, CHA) with min 1 / max 30 validation, added to the combat group with sortOrder 0–5. Modifiers auto-calculated as `Math.floor((score - 10) / 2)`.
+- **Additional combat fields**: savingThrows, skills, languages, challengeRating (sortOrder 6–9) added before existing combat fields (currentHp at 10+).
+- **Type-aware entity view**: Entity detail page now renders different layouts based on entity type. Combat-ready characters get a 6-column ability score grid + detail fields (speed, senses, languages, saves, skills, CR) + quick-edit HP/AC counters. Non-combat characters get clean identity/description panels without stat blocks. Non-character entities keep the generic field group layout.
+- **Entity form combat toggle**: When character type is selected, checking/unchecking "Combat-ready" dynamically shows/hides the combat field group in the form.
+- **Wiki link/preview CSS**: All wiki link, entity preview card, and autocomplete dropdown CSS classes were restored to globals.css after the Ledger theme rewrite. Classes: `.wiki-link`, `.wiki-link--resolved`, `.wiki-link--unresolved`, `.wiki-link-wrapper`, `.entity-preview-card`, `.entity-type-pill`, `.wiki-textarea-wrapper`, `.wiki-autocomplete`, `.wiki-autocomplete-item`, `.wiki-autocomplete-empty`.
+- **Tag filter redesign**: Library page tags replaced with a popover multi-select component (`tag-filter.tsx`). Tags button opens a popover with all tags as toggle chips. Multiple tags can be selected (AND logic). Active tags shown as inline chips with × remove. URL param: `tag=foo,bar` (comma-separated). DB layer updated to support `tags?: string[]` in `listEntitiesForUser`.
+
+New files:
+- `apps/web/src/app/campaigns/[campaignId]/tag-filter.tsx` — Client component for tag popover multi-select.
+
+Modified files:
+- `apps/web/src/app/globals.css` — Added wiki link, preview card, and autocomplete CSS.
+- `apps/web/src/app/campaigns/[campaignId]/page.tsx` — Replaced tag chips with TagFilter popover, multi-tag URL support.
+- `packages/domain/src/index.ts` — Added combatReady, 6 ability scores, savingThrows, skills, languages, challengeRating to character type.
+- `packages/db/src/index.ts` — Added `tags?: string[]` to listEntitiesForUser and buildEntityListWhere for multi-tag AND filtering.
+- `apps/web/src/app/campaigns/[campaignId]/entities/[entityId]/page.tsx` — Type-aware entity view with CharacterStatBlock, CharacterVitals, CharacterFieldPanels components.
+- `apps/web/src/app/campaigns/[campaignId]/entities/entity-form.tsx` — Combat toggle hides/shows combat field group.
+
+Verified: `pnpm typecheck`, `pnpm lint`, and `pnpm build` all pass clean.
+
 Recommended next work:
 
-- Continue `core/dnd-operational-templates`: upgrade the entity templates from lightweight worldbuilding fields into D&D/fantasy-d20 operational sheets for running sessions.
-- Add default fields for Character/NPC/monster run state: HP/max HP/temp HP, AC/defense, initiative modifier, conditions, speed, senses, saves/skills shorthand, resources, spellcasting notes, encounter role, current location, attitude, secrets, hooks, and DM tactics.
-- Add Location/Scene readiness fields: hazards, DCs/checks, encounters, treasure, clues, boxed/player-facing description, secrets, arrival state, and prep status.
 - Add Item operational fields: owner, rarity, value, charges/uses, attunement/equivalent, mechanical effect summary, identify/reveal state, and linked handout.
 - Add a campaign operation layer next: sessions, scenes, encounter roster, initiative/combat state, dice notation, scratchpad, and quick reference panels that pull from entities.
 - Keep commerce, content packs, and AI out of the immediate next branch except where data shape needs to remain compatible.
+- Implement Atlas and Cinder themes (variable definitions already in place, just need flair/decoration CSS and active toggle behavior).
 
 ## Branch And Commit Plan
 

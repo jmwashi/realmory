@@ -1,0 +1,471 @@
+/* Flair layer — additive decoration on top of components.css */
+
+/* ── Shared ──────────────────────────────────────────────── */
+
+.r-root .display {
+  font-feature-settings: "ss01", "dlig", "liga";
+}
+
+/* Soft grain texture (SVG noise — embedded data URI) */
+.r-root .grain::before {
+  content: "";
+  position: absolute; inset: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.6 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: 200px 200px;
+  border-radius: inherit;
+}
+
+/* Apply grain to all panels, sidebar, topbar */
+.r-root .panel,
+.r-root .sidebar,
+.r-root .topbar {
+  position: relative;
+}
+.r-root .panel::after,
+.r-root .sidebar::after {
+  content: "";
+  position: absolute; inset: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.8 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-size: 200px 200px;
+  border-radius: inherit;
+  z-index: 0;
+}
+
+/* Display: bigger ornament */
+.r-root .display em {
+  font-style: italic;
+  color: var(--brass);
+  font-feature-settings: "ss01", "swsh";
+}
+
+/* Decorative double-rule under brand */
+.r-root .brand {
+  position: relative;
+}
+.r-root .brand::after {
+  content: "";
+  position: absolute;
+  left: 18px; right: 18px; bottom: 0;
+  height: 3px;
+  background: linear-gradient(180deg, transparent, var(--brass) 40%, var(--brass) 60%, transparent);
+  opacity: 0.25;
+}
+.r-root .panel > *,
+.r-root .sidebar > * { position: relative; z-index: 1; }
+
+/* Brand mark — replace plain "R" with sigil */
+.r-root .brand-mark {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  position: relative;
+  overflow: hidden;
+  display: grid; place-items: center;
+}
+.r-root .brand-mark::after { content: none; }
+.r-root .brand-mark::before {
+  content: "";
+  position: absolute; inset: 3px;
+  border: 1px solid rgba(0,0,0,0.30);
+  border-radius: 3px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Display headings — slightly italicized accent for h1 with .display */
+.r-root .display em {
+  font-style: italic;
+  color: var(--brass);
+}
+
+/* Eyebrow gets a hairline before */
+.r-root .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.r-root .eyebrow::before {
+  content: "";
+  width: 14px; height: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+/* Pill: shimmery accent */
+.r-root .pill {
+  position: relative;
+  text-shadow: 0 0 6px var(--accent-tint);
+}
+
+/* Larger mono numerals — stat blocks have a serif underbar */
+.r-root .panel .mono {
+  font-feature-settings: "tnum", "zero", "ss02";
+}
+
+/* Active nav-item: tiny filled dot accent at right for cinder/ledger; brackets for atlas added per-theme */
+
+/* ── Atlas — cartographer's desk ─────────────────────────── */
+
+.r-atlas {
+  background-image:
+    linear-gradient(var(--bg), var(--bg)),
+    radial-gradient(at 30% 0%, rgba(78,195,180,0.03), transparent 50%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.008) 0 1px, transparent 1px 96px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.008) 0 1px, transparent 1px 96px);
+}
+
+.r-atlas .panel,
+.r-atlas .sidebar,
+.r-atlas .topbar {
+  background-image:
+    linear-gradient(var(--panel), var(--panel)),
+    radial-gradient(at 0% 0%, rgba(78,195,180,0.07), transparent 55%);
+}
+
+/* Heavier corner brackets on every panel */
+.r-atlas .panel {
+  background-clip: padding-box;
+}
+.r-atlas .panel::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1.1px solid var(--accent);
+  opacity: 0.22;
+  border-radius: 5px;
+  pointer-events: none;
+  clip-path: polygon(
+    0 0, 20px 0, 20px 1.2px, 1.2px 1.2px, 1.2px 20px, 0 20px,
+    0 100%, 20px 100%, 20px calc(100% - 1.2px), 1.2px calc(100% - 1.2px), 1.2px calc(100% - 20px), 0 calc(100% - 20px),
+    100% 100%, calc(100% - 20px) 100%, calc(100% - 20px) calc(100% - 1.2px), calc(100% - 1.2px) calc(100% - 1.2px), calc(100% - 1.2px) calc(100% - 20px), 100% calc(100% - 20px),
+    100% 0, calc(100% - 20px) 0, calc(100% - 20px) 1.2px, calc(100% - 1.2px) 1.2px, calc(100% - 1.2px) 20px, 100% 20px
+  );
+  z-index: 0;
+}
+
+/* Atlas: latitude marks on sidebar edge */
+.r-atlas .sidebar {
+  background-image:
+    linear-gradient(var(--bg-2), var(--bg-2)),
+    repeating-linear-gradient(0deg, transparent 0 39px, var(--accent) 39px 40px);
+  background-blend-mode: normal, multiply;
+}
+
+/* Atlas display headlines: serif numerals */
+.r-atlas .display { letter-spacing: -0.022em; }
+.r-atlas .display em {
+  position: relative;
+  padding: 0 4px;
+}
+.r-atlas .display em::before,
+.r-atlas .display em::after {
+  content: "";
+  position: absolute; top: 50%;
+  width: 10px; height: 1px;
+  background: var(--brass);
+  opacity: 0.4;
+}
+.r-atlas .display em::before { left: -12px; }
+.r-atlas .display em::after  { right: -12px; }
+
+/* Atlas eyebrow: replace bar with crosshair tick */
+.r-atlas .eyebrow::before {
+  width: 8px; height: 8px;
+  background: none;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.6;
+}
+.r-atlas .eyebrow::after {
+  content: "";
+  width: 22px; height: 1px;
+  background: currentColor;
+  opacity: 0.4;
+  margin-left: 4px;
+}
+
+/* Active nav-item: chevron-style indicator */
+.r-atlas .nav-item.active::after {
+  content: "›";
+  position: absolute;
+  right: 8px;
+  font-family: "Instrument Serif", serif;
+  color: var(--accent);
+  font-size: 14px;
+}
+
+/* Stat box: typographic unit */
+.r-atlas .panel .mono {
+  font-feature-settings: "tnum", "zero", "ss02", "cv11";
+}
+
+/* ── Ledger — illuminated manuscript ─────────────────────── */
+
+.r-ledger {
+  background-image:
+    radial-gradient(at 50% 0%, #f9f3e2 0%, #f4eee0 60%),
+    url("data:image/svg+xml;utf8,<svg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='2'/><feColorMatrix values='0 0 0 0 0.6 0 0 0 0 0.45 0 0 0 0 0.2 0 0 0 0.06 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+.r-ledger .panel,
+.r-ledger .sidebar,
+.r-ledger .topbar {
+  background-image:
+    linear-gradient(var(--panel), var(--panel)),
+    radial-gradient(at 100% 0%, rgba(138,90,24,0.10), transparent 70%);
+  border-color: var(--line);
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,0.5),
+    0 1px 0 rgba(255,255,255,0.7),
+    0 6px 18px rgba(76, 60, 30, 0.12);
+}
+
+/* Gilded double-frame on every panel */
+.r-ledger .panel::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1.1px solid rgba(138,90,24,0.24);
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 0;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35);
+}
+
+/* Ledger display headlines: chiseled italic */
+.r-ledger .display {
+  font-feature-settings: "ss01", "swsh", "dlig";
+  color: var(--ink);
+}
+
+/* Ledger eyebrow → ❦ ornament */
+.r-ledger .eyebrow::before {
+  content: "❦";
+  width: auto; height: auto;
+  background: none;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 11px;
+  color: var(--brass);
+  opacity: 0.85;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Active nav-item: ornament instead of bar */
+.r-ledger .nav-item.active::before {
+  content: "❦";
+  width: auto; height: auto;
+  position: absolute;
+  left: 4px; top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  color: var(--brass);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 11px;
+  border-radius: 0;
+}
+
+/* Heavy illuminated drop cap */
+.r-ledger .drop-cap::first-letter {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 62px;
+  line-height: 0.82;
+  float: left;
+  margin: 4px 8px 0 0;
+  padding: 4px 6px 0 6px;
+  color: var(--brass);
+  font-weight: 400;
+  font-style: italic;
+  background: linear-gradient(180deg, rgba(138,90,24,0.06), transparent);
+  border-left: 2px solid var(--brass);
+}
+
+/* Ledger ruled lines under headings */
+.r-ledger .display + p,
+.r-ledger .display + .flair-divider {
+  position: relative;
+}
+.r-ledger h1.display::after,
+.r-ledger h2.display::after {
+  content: "";
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  background:
+    linear-gradient(180deg, var(--brass) 0 1px, transparent 1px 4px, var(--brass) 4px 5px, transparent 5px);
+  opacity: 0.5;
+  width: 70%;
+}
+
+/* Pill: gilded edge */
+.r-ledger .pill {
+  background-image: linear-gradient(180deg, var(--accent-tint), transparent);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+/* Brand mark: gilded */
+.r-ledger .brand-mark {
+  background: linear-gradient(135deg, #c89a4a, #8a5a18);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 1px 2px rgba(0,0,0,0.15);
+}
+.r-ledger .brand-mark::after { color: #fef3d8; }
+
+/* ── Cinder — occult ledger ──────────────────────────────── */
+
+.r-cinder {
+  background-image:
+    radial-gradient(ellipse at 20% 100%, rgba(232,160,78,0.07), transparent 55%),
+    radial-gradient(ellipse at 100% 0%, rgba(199,93,63,0.05), transparent 55%);
+}
+
+.r-cinder .panel,
+.r-cinder .sidebar,
+.r-cinder .topbar {
+  background-image:
+    linear-gradient(var(--panel), var(--panel)),
+    radial-gradient(at 50% -20%, rgba(232,160,78,0.08), transparent 70%);
+  border-color: var(--line);
+  box-shadow:
+    inset 0 1px 0 rgba(232,160,78,0.05),
+    0 0 0 1px rgba(232,160,78,0.04),
+    0 12px 38px rgba(0,0,0,0.55);
+}
+
+/* Cinder panel: fine inner glow border */
+.r-cinder .panel::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 7px;
+  pointer-events: none;
+  z-index: 0;
+  box-shadow:
+    inset 0 0 30px rgba(232,160,78,0.06),
+    inset 0 0 0 1px rgba(232,160,78,0.06);
+}
+
+/* Active nav-item: heavy ember glow */
+.r-cinder .nav-item.active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+  box-shadow:
+    inset 0 0 24px -8px var(--accent-tint),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.r-cinder .nav-item.active::before {
+  background: var(--accent);
+  width: 3px;
+  box-shadow:
+    0 0 8px var(--accent),
+    0 0 16px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.r-cinder .nav-item.active .ic { filter: drop-shadow(0 0 6px var(--accent-tint)); }
+
+/* Eyebrow: tiny diamond */
+.r-cinder .eyebrow::before {
+  content: "";
+  width: 4px; height: 4px;
+  background: currentColor;
+  transform: rotate(45deg);
+  border-radius: 0;
+  opacity: 0.7;
+}
+
+/* Display: inscribed, hot */
+.r-cinder .display {
+  text-shadow: 0 0 22px rgba(232,160,78,0.10);
+}
+.r-cinder .display em {
+  text-shadow: 0 0 14px var(--accent), 0 0 32px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Stat numerals: ember glow */
+.r-cinder .panel .mono {
+  text-shadow: 0 0 18px color-mix(in srgb, currentColor 50%, transparent);
+}
+
+/* Cinder pills: stronger seal */
+.r-cinder .pill {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, currentColor 30%, transparent),
+    0 0 18px color-mix(in srgb, currentColor 22%, transparent),
+    inset 0 0 12px color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* Cinder sidebar: pulsing left edge */
+.r-cinder .sidebar {
+  border-right: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+  box-shadow: inset -1px 0 24px -8px var(--accent-tint);
+}
+
+/* Topbar: ember underline */
+.r-cinder .topbar {
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--accent) 20%, var(--line)),
+              0 1px 16px -4px var(--accent-tint);
+}
+
+/* Pill: wax-seal halo */
+.r-cinder .pill {
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent),
+              0 0 12px color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* Brand mark: ember mark */
+.r-cinder .brand-mark {
+  background: radial-gradient(at 30% 30%, #f3b566, #c87156);
+  box-shadow: 0 0 12px rgba(232,160,78,0.4), inset 0 1px 0 rgba(255,255,255,0.15);
+}
+
+/* Flair — flair-only utilities ─────────────────────────── */
+
+/* Decorative element wrappers — absolutely positioned in the screen */
+.r-root .flair-corner-tl { position: absolute; top: 10px; left: 10px; opacity: 0.45; pointer-events: none; }
+.r-root .flair-corner-tr { position: absolute; top: 10px; right: 10px; opacity: 0.45; pointer-events: none; transform: scaleX(-1); }
+.r-root .flair-corner-bl { position: absolute; bottom: 10px; left: 10px; opacity: 0.45; pointer-events: none; transform: scaleY(-1); }
+.r-root .flair-corner-br { position: absolute; bottom: 10px; right: 10px; opacity: 0.45; pointer-events: none; transform: scale(-1, -1); }
+
+.r-root .flair-watermark {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.04;
+  z-index: 0;
+}
+
+.r-root .flair-divider {
+  display: flex; align-items: center; gap: 12px;
+  color: var(--brass);
+  margin: 4px 0;
+  opacity: 0.7;
+}
+.r-root .flair-divider::before,
+.r-root .flair-divider::after {
+  content: ""; flex: 1; height: 1px;
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
+  opacity: 0.4;
+}
+
+/* Coordinates label, like an atlas plate */
+.r-root .flair-coords {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9.5px;
+  color: var(--ink-3);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Animated flicker for cockpit dice last-roll */
+@keyframes ember-flicker {
+  0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px var(--accent)); }
+  50% { opacity: 0.85; filter: drop-shadow(0 0 12px var(--accent)); }
+}
+.r-cinder .flicker { animation: ember-flicker 2.4s ease-in-out infinite; }
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+.r-root .pulse { animation: pulse-soft 2s ease-in-out infinite; }

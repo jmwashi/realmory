@@ -43,6 +43,10 @@ export function canPublishReveal(role: CampaignRole) {
   return roleCan(role, "reveal:publish");
 }
 
+export function canPrepCampaign(role: CampaignRole) {
+  return roleCan(role, "campaign:prep");
+}
+
 export const createWorkspaceInputSchema = z.object({
   name: z.string().trim().min(2).max(120),
 });
@@ -406,6 +410,14 @@ export const coreEntityTypeDefinitions = [
         sortOrder: 2,
       },
       {
+        defaultValue: "false",
+        group: "identity",
+        key: "combatReady",
+        kind: "checkbox",
+        label: "Combat-ready",
+        sortOrder: 3,
+      },
+      {
         group: "description",
         key: "species",
         kind: "text",
@@ -447,6 +459,94 @@ export const coreEntityTypeDefinitions = [
         kind: "textarea",
         label: "Backstory",
         sortOrder: 5,
+      },
+      {
+        group: "combat",
+        key: "str",
+        kind: "number",
+        label: "STR",
+        max: 30,
+        min: 1,
+        sortOrder: 0,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "dex",
+        kind: "number",
+        label: "DEX",
+        max: 30,
+        min: 1,
+        sortOrder: 1,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "con",
+        kind: "number",
+        label: "CON",
+        max: 30,
+        min: 1,
+        sortOrder: 2,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "int",
+        kind: "number",
+        label: "INT",
+        max: 30,
+        min: 1,
+        sortOrder: 3,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "wis",
+        kind: "number",
+        label: "WIS",
+        max: 30,
+        min: 1,
+        sortOrder: 4,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "cha",
+        kind: "number",
+        label: "CHA",
+        max: 30,
+        min: 1,
+        sortOrder: 5,
+        step: 1,
+      },
+      {
+        group: "combat",
+        key: "savingThrows",
+        kind: "text",
+        label: "Saving throws",
+        sortOrder: 6,
+      },
+      {
+        group: "combat",
+        key: "skills",
+        kind: "text",
+        label: "Skills",
+        sortOrder: 7,
+      },
+      {
+        group: "combat",
+        key: "languages",
+        kind: "text",
+        label: "Languages",
+        sortOrder: 8,
+      },
+      {
+        group: "combat",
+        key: "challengeRating",
+        kind: "text",
+        label: "CR",
+        sortOrder: 9,
       },
       {
         group: "combat",
@@ -1185,6 +1285,162 @@ export const updateCustomEntityTypeInputSchema = z.object({
 
 export type CreateCustomEntityTypeInput = z.input<typeof createCustomEntityTypeInputSchema>;
 export type UpdateCustomEntityTypeInput = z.input<typeof updateCustomEntityTypeInputSchema>;
+
+export const campaignSessionStatusValues = ["planned", "live", "completed"] as const;
+export const sessionSceneStatusValues = ["planned", "active", "resolved", "skipped"] as const;
+export const sessionSceneTypeValues = ["combat", "narrative", "freeform"] as const;
+export const encounterTurnDirections = ["next", "previous"] as const;
+
+export type CampaignSessionStatus = (typeof campaignSessionStatusValues)[number];
+export type SessionSceneStatus = (typeof sessionSceneStatusValues)[number];
+export type SessionSceneType = (typeof sessionSceneTypeValues)[number];
+export type EncounterTurnDirection = (typeof encounterTurnDirections)[number];
+
+const sessionTitleSchema = z.string().trim().min(2).max(160);
+const sessionSummarySchema = z.string().trim().max(5_000).default("");
+const sessionNotesSchema = z.string().trim().max(30_000).default("");
+const encounterInitiativeSchema = z.number().int().min(-99).max(999).nullable().optional();
+
+export const createCampaignSessionInputSchema = z.object({
+  campaignId: z.uuid(),
+  scheduledAt: z.date().nullable().optional(),
+  summary: sessionSummarySchema,
+  title: sessionTitleSchema,
+});
+
+export const updateCampaignSessionInputSchema = z.object({
+  campaignId: z.uuid(),
+  scheduledAt: z.date().nullable().optional(),
+  sessionId: z.uuid(),
+  status: z.enum(campaignSessionStatusValues).default("planned"),
+  summary: sessionSummarySchema,
+  title: sessionTitleSchema,
+});
+
+export const updateSessionScratchpadInputSchema = z.object({
+  campaignId: z.uuid(),
+  scratchpad: sessionNotesSchema,
+  sessionId: z.uuid(),
+});
+
+export const createSessionSceneInputSchema = z.object({
+  campaignId: z.uuid(),
+  boxedText: z.string().trim().max(20_000).default(""),
+  gmNotes: sessionNotesSchema,
+  sceneType: z.enum(sessionSceneTypeValues).default("freeform"),
+  sessionId: z.uuid(),
+  status: z.enum(sessionSceneStatusValues).default("planned"),
+  summary: sessionSummarySchema,
+  title: sessionTitleSchema,
+});
+
+export const updateSessionSceneInputSchema = createSessionSceneInputSchema.extend({
+  isActive: z.boolean().default(false),
+  sceneId: z.uuid(),
+});
+
+export const setActiveSessionSceneInputSchema = z.object({
+  campaignId: z.uuid(),
+  sceneId: z.uuid(),
+  sessionId: z.uuid(),
+});
+
+export const addSessionReferenceInputSchema = z.object({
+  campaignId: z.uuid(),
+  entityId: z.uuid(),
+  note: z.string().trim().max(2_000).default(""),
+  sceneId: z.uuid().nullable().optional(),
+  sessionId: z.uuid(),
+});
+
+export const removeSessionReferenceInputSchema = z.object({
+  campaignId: z.uuid(),
+  referenceId: z.uuid(),
+  sessionId: z.uuid(),
+});
+
+export const createEncounterRosterEntryInputSchema = z.object({
+  campaignId: z.uuid(),
+  entityId: z.uuid(),
+  initiative: encounterInitiativeSchema,
+  isHidden: z.boolean().default(false),
+  label: z.string().trim().max(160).default(""),
+  notes: z.string().trim().max(5_000).default(""),
+  sessionId: z.uuid(),
+});
+
+export const updateEncounterRosterEntryInputSchema = z.object({
+  campaignId: z.uuid(),
+  initiative: encounterInitiativeSchema,
+  isDefeated: z.boolean().default(false),
+  isHidden: z.boolean().default(false),
+  label: z.string().trim().min(1).max(160),
+  notes: z.string().trim().max(5_000).default(""),
+  rosterEntryId: z.uuid(),
+  sessionId: z.uuid(),
+});
+
+export const removeEncounterRosterEntryInputSchema = z.object({
+  campaignId: z.uuid(),
+  rosterEntryId: z.uuid(),
+  sessionId: z.uuid(),
+});
+
+export const setActiveEncounterRosterEntryInputSchema = z.object({
+  campaignId: z.uuid(),
+  rosterEntryId: z.uuid().nullable(),
+  sessionId: z.uuid(),
+});
+
+export const advanceEncounterTurnInputSchema = z.object({
+  campaignId: z.uuid(),
+  direction: z.enum(encounterTurnDirections).default("next"),
+  sessionId: z.uuid(),
+});
+
+export const updateCampaignSessionRoundInputSchema = z.object({
+  campaignId: z.uuid(),
+  delta: z.number().int().min(-20).max(20),
+  sessionId: z.uuid(),
+});
+
+export const diceNotationSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine((value) => !/[\r\n]/.test(value), "Use a single dice expression.");
+
+export const createDiceRollLogInputSchema = z.object({
+  breakdown: z.string().trim().min(1).max(2_000),
+  campaignId: z.uuid(),
+  label: z.string().trim().max(160).default(""),
+  notation: diceNotationSchema,
+  sessionId: z.uuid().optional(),
+  total: z.number().min(-100_000).max(100_000),
+});
+
+export const deleteCampaignSessionInputSchema = z.object({
+  campaignId: z.uuid(),
+  sessionId: z.uuid(),
+});
+
+export const setActiveCampaignSessionInputSchema = z.object({
+  campaignId: z.uuid(),
+  sessionId: z.uuid().nullable(),
+});
+
+export type CreateCampaignSessionInput = z.input<typeof createCampaignSessionInputSchema>;
+export type UpdateCampaignSessionInput = z.input<typeof updateCampaignSessionInputSchema>;
+export type UpdateSessionScratchpadInput = z.input<typeof updateSessionScratchpadInputSchema>;
+export type CreateSessionSceneInput = z.input<typeof createSessionSceneInputSchema>;
+export type UpdateSessionSceneInput = z.input<typeof updateSessionSceneInputSchema>;
+export type AddSessionReferenceInput = z.input<typeof addSessionReferenceInputSchema>;
+export type CreateEncounterRosterEntryInput = z.input<typeof createEncounterRosterEntryInputSchema>;
+export type UpdateEncounterRosterEntryInput = z.input<typeof updateEncounterRosterEntryInputSchema>;
+export type CreateDiceRollLogInput = z.input<typeof createDiceRollLogInputSchema>;
+export type DeleteCampaignSessionInput = z.input<typeof deleteCampaignSessionInputSchema>;
+export type SetActiveCampaignSessionInput = z.input<typeof setActiveCampaignSessionInputSchema>;
 
 export type WikiLink = {
   label?: string;

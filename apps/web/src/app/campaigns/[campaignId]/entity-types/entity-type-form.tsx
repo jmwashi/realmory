@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus, Save, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import type { EntityTypeSummary } from "@realmory/db";
@@ -44,10 +45,7 @@ export function EntityTypeForm({ action, campaignId, entityType }: EntityTypeFor
   const generatedKey = slugifyEntityTypeName(name);
 
   function addField() {
-    setFields((prev) => [
-      ...prev,
-      { ...defaultField, sortOrder: prev.length * 10 },
-    ]);
+    setFields((prev) => [...prev, { ...defaultField, sortOrder: prev.length * 10 }]);
   }
 
   function removeField(index: number) {
@@ -96,68 +94,73 @@ export function EntityTypeForm({ action, campaignId, entityType }: EntityTypeFor
   }
 
   return (
-    <form action={handleSubmit} className="entity-form">
+    <form action={handleSubmit} style={{ display: "grid", gap: 20 }}>
       <input name="campaignId" type="hidden" value={campaignId} />
       {entityType ? <input name="entityTypeId" type="hidden" value={entityType.id} /> : null}
 
-      <div className="entity-form-grid">
-        <label className="entity-form-span">
-          <span>Type name</span>
-          <input
-            autoFocus
-            name="name"
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Quest, Encounter, Magic School"
-            required
-            type="text"
-            value={name}
-          />
-        </label>
-
-        {generatedKey && (
-          <div className="entity-form-span">
-            <span className="entity-type-key-preview">Key: {generatedKey}</span>
+      <div className="panel" style={{ padding: 22 }}>
+        <div className="eyebrow" style={{ marginBottom: 14 }}>Type info</div>
+        <div style={{ display: "grid", gap: 14 }}>
+          <div className="form-group">
+            <label className="form-label">Type name</label>
+            <input
+              autoFocus
+              name="name"
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Quest, Encounter, Magic School"
+              required
+              type="text"
+              value={name}
+            />
           </div>
-        )}
 
-        <label className="entity-form-span">
-          <span>Description</span>
-          <textarea
-            name="description"
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="What kind of entries does this type hold?"
-            rows={3}
-            value={description}
-          />
-        </label>
+          {generatedKey && (
+            <div className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>
+              Key: {generatedKey}
+            </div>
+          )}
+
+          <div className="form-group">
+            <label className="form-label">Description</label>
+            <textarea
+              name="description"
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What kind of entries does this type hold?"
+              rows={3}
+              value={description}
+            />
+          </div>
+        </div>
       </div>
 
-      <section className="entity-form-section">
-        <div className="entity-form-section-header">
-          <div>
-            <p className="section-title">Fields</p>
-            <p>Define the data fields for this entity type.</p>
-          </div>
-          <button
-            className="realmory-button realmory-button--secondary"
-            onClick={addField}
-            type="button"
-          >
-            Add field
+      <div className="panel" style={{ padding: 22 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+          <div className="eyebrow">Fields</div>
+          <button className="btn sm" onClick={addField} type="button">
+            <Plus size={12} /> Add field
           </button>
         </div>
 
         {fields.length === 0 && (
-          <p className="quiet-copy">
-            No fields defined yet. Entities of this type will only have title, summary, and DM
-            notes.
+          <p style={{ margin: 0, fontSize: 12.5, color: "var(--ink-3)" }}>
+            No fields defined yet. Entities of this type will only have title, summary, and DM notes.
           </p>
         )}
 
         {fields.map((field, index) => (
-          <div className="entity-type-field-row" key={index}>
-            <label>
-              <span>Label</span>
+          <div
+            key={index}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr 1fr 1fr auto",
+              gap: 10,
+              padding: "12px 0",
+              borderTop: index > 0 ? "1px solid var(--line)" : "none",
+              alignItems: "end",
+            }}
+          >
+            <div className="form-group">
+              <label className="form-label">Label</label>
               <input
                 onChange={(e) => updateField(index, { label: e.target.value })}
                 placeholder="Field label"
@@ -165,10 +168,10 @@ export function EntityTypeForm({ action, campaignId, entityType }: EntityTypeFor
                 type="text"
                 value={field.label}
               />
-            </label>
+            </div>
 
-            <label>
-              <span>Key</span>
+            <div className="form-group">
+              <label className="form-label">Key</label>
               <input
                 onChange={(e) => updateField(index, { key: e.target.value })}
                 placeholder="field-key"
@@ -176,10 +179,10 @@ export function EntityTypeForm({ action, campaignId, entityType }: EntityTypeFor
                 type="text"
                 value={field.key}
               />
-            </label>
+            </div>
 
-            <label>
-              <span>Type</span>
+            <div className="form-group">
+              <label className="form-label">Type</label>
               <select
                 onChange={(e) => updateField(index, { kind: e.target.value })}
                 value={field.kind}
@@ -192,10 +195,10 @@ export function EntityTypeForm({ action, campaignId, entityType }: EntityTypeFor
                     </option>
                   ))}
               </select>
-            </label>
+            </div>
 
-            <label>
-              <span>Group</span>
+            <div className="form-group">
+              <label className="form-label">Group</label>
               <select
                 onChange={(e) => updateField(index, { group: e.target.value })}
                 value={field.group}
@@ -206,33 +209,35 @@ export function EntityTypeForm({ action, campaignId, entityType }: EntityTypeFor
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
+
+            <button
+              className="btn ghost sm"
+              onClick={() => removeField(index)}
+              style={{ color: "var(--rust)" }}
+              type="button"
+            >
+              <Trash2 size={12} />
+            </button>
 
             {(field.kind === "select" || field.kind === "multiselect") && (
-              <label className="entity-form-span">
-                <span>Options (one per line)</span>
+              <div className="form-group" style={{ gridColumn: "1 / -1" }}>
+                <label className="form-label">Options (one per line)</label>
                 <textarea
                   onChange={(e) => updateField(index, { options: e.target.value })}
-                  placeholder="Option 1&#10;Option 2&#10;Option 3"
+                  placeholder={"Option 1\nOption 2\nOption 3"}
                   rows={3}
                   value={field.options}
                 />
-              </label>
+              </div>
             )}
-
-            <button
-              className="realmory-button realmory-button--ghost"
-              onClick={() => removeField(index)}
-              type="button"
-            >
-              Remove
-            </button>
           </div>
         ))}
-      </section>
+      </div>
 
-      <div className="entity-form-actions">
-        <button className="realmory-button realmory-button--primary" type="submit">
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button className="btn primary" type="submit">
+          <Save size={12} />
           {entityType ? "Save type" : "Create type"}
         </button>
       </div>

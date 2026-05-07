@@ -1,10 +1,11 @@
 import { getCampaignForUser } from "@realmory/db";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireCurrentSession } from "@/lib/auth";
 
-import { AppTopbar } from "../../../../app/app-topbar";
+import { AppShell } from "../../../../app/app-shell";
 import { createCustomEntityTypeAction } from "../../entities/actions";
 import { EntityTypeForm } from "../entity-type-form";
 
@@ -29,37 +30,36 @@ export default async function NewEntityTypePage({ params }: NewEntityTypePagePro
   }
 
   return (
-    <main className="app-shell">
-      <AppTopbar
-        navItems={[
-          { href: "/app", label: "Campaigns" },
-          { href: `/campaigns/${campaignId}`, label: campaign.campaignName },
-          { current: true, href: `/campaigns/${campaignId}/entity-types/new`, label: "New type" },
-        ]}
+    <div className="r-root r-ledger" style={{ height: "100vh" }}>
+      <AppShell
         userEmail={session.user.email}
         userName={session.user.name}
-      />
-
-      <section className="panel entity-editor-panel">
-        <div className="entity-editor-header">
-          <div>
-            <p className="section-title">Custom entity type</p>
-            <h1>Create a new type</h1>
-            <p>
-              Define a custom entity type for your campaign. Add fields to shape what data entries of
-              this type hold.
-            </p>
+        campaignId={campaignId}
+        campaignName={campaign.campaignName}
+        crumbs={[{ label: "Library", href: `/campaigns/${campaignId}` }, "Types", "New"]}
+      >
+        <div style={{ padding: "24px 32px 48px", maxWidth: 900, margin: "0 auto" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+            <div>
+              <h1 className="display" style={{ margin: 0, fontSize: 32, lineHeight: 1.1 }}>
+                New <em>type</em>
+              </h1>
+              <p style={{ margin: "4px 0 0", color: "var(--ink-2)", fontSize: 13 }}>
+                Define a custom entity type with fields to shape what entries hold.
+              </p>
+            </div>
+            <Link
+              href={`/campaigns/${campaignId}`}
+              className="btn ghost sm"
+              style={{ textDecoration: "none" }}
+            >
+              <X size={13} /> Cancel
+            </Link>
           </div>
-          <Link
-            className="realmory-button realmory-button--secondary"
-            href={`/campaigns/${campaignId}`}
-          >
-            Cancel
-          </Link>
-        </div>
 
-        <EntityTypeForm action={createCustomEntityTypeAction} campaignId={campaignId} />
-      </section>
-    </main>
+          <EntityTypeForm action={createCustomEntityTypeAction} campaignId={campaignId} />
+        </div>
+      </AppShell>
+    </div>
   );
 }

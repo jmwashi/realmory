@@ -1,5 +1,6 @@
 "use client";
 
+import { LogIn, UserPlus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -123,23 +124,24 @@ export function AuthForm({ mode, socialProviders }: AuthFormProps) {
   }
 
   return (
-    <section aria-labelledby={`${mode}-title`} className="auth-card">
-      <div>
-        <p className="section-title">Realmory</p>
-        <h1 className="auth-title" id={`${mode}-title`}>
+    <section aria-labelledby={`${mode}-title`} className="panel" style={{ maxWidth: 420, margin: "80px auto", padding: 32 }}>
+      <div style={{ marginBottom: 24 }}>
+        <div className="eyebrow" style={{ marginBottom: 8 }}>Realmory</div>
+        <h1 className="display" id={`${mode}-title`} style={{ margin: 0, fontSize: 28, lineHeight: 1.1 }}>
           {copy.heading}
         </h1>
-        <p className="auth-copy">{copy.subheading}</p>
+        <p style={{ margin: "6px 0 0", color: "var(--ink-2)", fontSize: 13.5 }}>{copy.subheading}</p>
       </div>
 
       {socialProviders.length > 0 ? (
-        <div className="social-stack">
+        <div style={{ display: "grid", gap: 8, marginBottom: 20 }}>
           {socialProviders.map((provider) => (
             <button
-              className="realmory-button realmory-button--secondary full-width-button"
+              className="btn"
               disabled={isDisabled}
               key={provider.id}
               onClick={() => void signInWithSocial(provider.id)}
+              style={{ width: "100%" }}
               type="button"
             >
               Continue with {provider.label}
@@ -148,21 +150,21 @@ export function AuthForm({ mode, socialProviders }: AuthFormProps) {
         </div>
       ) : null}
 
-      <form className="auth-form" onSubmit={(event) => void submitAuthForm(event)}>
+      <form onSubmit={(event) => void submitAuthForm(event)} style={{ display: "grid", gap: 14 }}>
         {mode === "sign-up" ? (
-          <label>
-            <span>Name</span>
+          <div className="form-group">
+            <label className="form-label">Name</label>
             <input autoComplete="name" name="name" required type="text" />
-          </label>
+          </div>
         ) : null}
 
-        <label>
-          <span>Email</span>
+        <div className="form-group">
+          <label className="form-label">Email</label>
           <input autoComplete="email" name="email" required type="email" />
-        </label>
+        </div>
 
-        <label>
-          <span>Password</span>
+        <div className="form-group">
+          <label className="form-label">Password</label>
           <input
             autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
             minLength={8}
@@ -170,25 +172,34 @@ export function AuthForm({ mode, socialProviders }: AuthFormProps) {
             required
             type="password"
           />
-        </label>
+        </div>
 
         {error ? (
-          <p aria-live="polite" className="form-error">
+          <p aria-live="polite" style={{ margin: 0, fontSize: 12.5, color: "var(--rust)", fontWeight: 500 }}>
             {error}
           </p>
         ) : null}
 
         <button
-          className="realmory-button realmory-button--primary full-width-button"
+          className="btn primary"
           disabled={isDisabled}
+          style={{ width: "100%", marginTop: 4 }}
           type="submit"
         >
+          {mode === "sign-up" ? (
+            <UserPlus aria-hidden="true" size={14} />
+          ) : (
+            <LogIn aria-hidden="true" size={14} />
+          )}
           {isPending ? "One moment..." : copy.action}
         </button>
       </form>
 
-      <p className="auth-footer">
-        {copy.footerLead} <a href={copy.footerHref}>{copy.footerAction}</a>
+      <p style={{ margin: "20px 0 0", fontSize: 12.5, color: "var(--ink-3)", textAlign: "center" }}>
+        {copy.footerLead}{" "}
+        <a href={copy.footerHref} style={{ color: "var(--accent)", textDecoration: "underline", textUnderlineOffset: 2 }}>
+          {copy.footerAction}
+        </a>
       </p>
     </section>
   );

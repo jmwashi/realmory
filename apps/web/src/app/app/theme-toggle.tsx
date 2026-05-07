@@ -1,62 +1,44 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
-type Theme = "dark" | "light";
-
-const STORAGE_KEY = "realmory-theme";
-
-function getActiveTheme(): Theme {
-  if (typeof document === "undefined") return "dark";
-  return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
-}
+const themes = [
+  { id: "atlas", name: "Atlas", color: "#4ec3b4", desc: "Petrol & brass" },
+  { id: "ledger", name: "Ledger", color: "#1f5c52", desc: "Ivory & ink" },
+  { id: "cinder", name: "Cinder", color: "#e8a04e", desc: "Near-black & ember" },
+] as const;
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [active, setActive] = useState("ledger");
 
-  useEffect(() => {
-    setTheme(getActiveTheme());
+  const switchTheme = useCallback((id: string) => {
+    // All themes render Ledger for now
+    setActive(id);
+    localStorage.setItem("realmory-theme", id);
+    // When other themes are implemented, swap class:
+    // document.documentElement.className = document.documentElement.className.replace(/r-\w+/g, '').trim() + ` r-root r-${id}`;
   }, []);
 
-  function toggle() {
-    const current = getActiveTheme();
-    const next: Theme = current === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem(STORAGE_KEY, next);
-    setTheme(next);
-  }
-
   return (
-    <button
-      aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-      className="theme-toggle"
-      onClick={toggle}
-      type="button"
-    >
-      {theme === "dark" ? (
-        <svg
-          fill="none"
-          height="16"
-          stroke="currentColor"
-          strokeWidth="2"
-          viewBox="0 0 24 24"
-          width="16"
-        >
-          <circle cx="12" cy="12" r="5" />
-          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
-        </svg>
-      ) : (
-        <svg
-          fill="none"
-          height="16"
-          stroke="currentColor"
-          strokeWidth="2"
-          viewBox="0 0 24 24"
-          width="16"
-        >
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </svg>
-      )}
-    </button>
+    <div style={{ display: "flex", gap: 4 }}>
+      {themes.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => switchTheme(t.id)}
+          title={`${t.name} — ${t.desc}`}
+          style={{
+            width: 22,
+            height: 22,
+            borderRadius: 4,
+            border: `1.5px solid ${active === t.id ? "var(--ink)" : "var(--line)"}`,
+            background: t.color,
+            cursor: "pointer",
+            opacity: active === t.id ? 1 : 0.5,
+            transition: "opacity 120ms, border-color 120ms",
+          }}
+        />
+      ))}
+    </div>
   );
 }

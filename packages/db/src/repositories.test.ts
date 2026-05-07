@@ -1,19 +1,29 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  addSessionReferenceForUser,
+  advanceEncounterTurnForUser,
   archiveEntityForUser,
+  createCampaignSessionForUser,
+  createDiceRollLogForUser,
+  createEncounterRosterEntryForUser,
   createEntityForUser,
+  createSessionSceneForUser,
   createWorkspaceWithCampaign,
   getEntityBacklinks,
   getEntityForUser,
+  getCampaignSessionForUser,
   getCampaignForUser,
   getPrismaClient,
   getUnresolvedEntityLinks,
+  listCampaignSessionsForUser,
   listEntitiesForUser,
   listEntityTypesForCampaign,
   listCampaignsForUser,
   resetPrismaClientForTests,
   searchEntitiesForUser,
+  setActiveEncounterRosterEntryForUser,
+  updateSessionScratchpadForUser,
   updateEntityFieldForUser,
   updateEntityForUser,
   type RealmoryPrismaClient,
@@ -29,6 +39,11 @@ describeWithDatabase("campaign repositories", () => {
   });
 
   beforeEach(async () => {
+    await prisma.diceRollLog.deleteMany();
+    await prisma.encounterRosterEntry.deleteMany();
+    await prisma.sessionReference.deleteMany();
+    await prisma.sessionScene.deleteMany();
+    await prisma.campaignSession.deleteMany();
     await prisma.entityLink.deleteMany();
     await prisma.entityTagging.deleteMany();
     await prisma.entityTag.deleteMany();
@@ -424,6 +439,148 @@ describeWithDatabase("campaign repositories", () => {
       userId: owner.id,
     });
     expect(relicBacklinks).toHaveLength(1);
+  });
+
+  it("persists session cockpit scenes, references, roster state, and dice logs", async () => {
+    const owner = await createUser("session-owner@example.test");
+    const player = await createUser("session-player@example.test");
+    const { campaign } = await createWorkspaceWithCampaign({
+      campaignName: "Ash Gate",
+      ownerUserId: owner.id,
+      workspaceName: "Session Table",
+    });
+
+    await prisma.campaignMember.create({
+      data: {
+        campaignId: campaign.id,
+        role: "PLAYER",
+        userId: player.id,
+      },
+    });
+
+    const captain = await createEntityForUser({
+      campaignId: campaign.id,
+      fields: [
+        { key: "role", value: "NPC" },
+        { key: "currentHp", value: "18" },
+        { key: "maxHp", value: "24" },
+        { key: "conditions", value: "poisoned" },
+      ],
+      title: "Captain Vale",
+      typeKey: "character",
+      userId: owner.id,
+    });
+
+    const createdSession = await createCampaignSessionForUser({
+      campaignId: campaign.id,
+      summary: "Open the ash gate and survive the ambush.",
+      title: "Session 12",
+      userId: owner.id,
+    });
+    expect(createdSession?.scenes.map((scene) => scene.title)).toContain("Opening scene");
+
+    const scene = await createSessionSceneForUser({
+      campaignId: campaign.id,
+      sessionId: createdSession?.id ?? "",
+      status: "active",
+      title: "The Ash Gate Opens",
+      userId: owner.id,
+    });
+    expect(scene?.isActive).toBe(true);
+
+    await addSessionReferenceForUser({
+      campaignId: campaign.id,
+      entityId: captain?.id ?? "",
+      sceneId: scene?.id ?? "",
+      sessionId: createdSession?.id ?? "",
+      userId: owner.id,
+    });
+
+    const captainRoster = await createEncounterRosterEntryForUser({
+      campaignId: campaign.id,
+      entityId: captain?.id ?? "",
+      initiative: 18,
+      sessionId: createdSession?.id ?? "",
+      userId: owner.id,
+    });
+    const minionRoster = await createEncounterRosterEntryForUser({
+      campaignId: campaign.id,
+      entityId: captain?.id ?? "",
+      initiative: 12,
+      label: "Ash Minion",
+      sessionId: createdSession?.id ?? "",
+      userId: owner.id,
+    });
+
+    await setActiveEncounterRosterEntryForUser({
+      campaignId: campaign.id,
+      rosterEntryId: captainRoster?.id ?? "",
+      sessionId: createdSession?.id ?? "",
+      userId: owner.id,
+    });
+    await advanceEncounterTurnForUser({
+      campaignId: campaign.id,
+      sessionId: createdSession?.id ?? "",
+      userId: owner.id,
+    });
+    await updateSessionScratchpadForUser({
+      campaignId: campaign.id,
+      scratchpad: "The table suspects the gate is alive.",
+      sessionId: createdSession?.id ?? "",
+      userId: owner.id,
+    });
+    await createDiceRollLogForUser({
+      breakdown: "1d20+4: [17]+4 = 21",
+      campaignId: campaign.id,
+      notation: "1d20+4",
+      sessionId: createdSession?.id ?? "",
+      total: 21,
+      userId: owner.id,
+    });
+    await updateEntityFieldForUser({
+      campaignId: campaign.id,
+      delta: -5,
+      entityId: captain?.id ?? "",
+      fieldKey: "currentHp",
+      userId: owner.id,
+    });
+
+    const detail = await getCampaignSessionForUser({
+      campaignId: campaign.id,
+      sessionId: createdSession?.id ?? "",
+      userId: owner.id,
+    });
+    expect(detail?.scratchpad).toBe("The table suspects the gate is alive.");
+    expect(detail?.diceRolls[0]).toMatchObject({ notation: "1d20+4", total: 21 });
+    expect(detail?.activeRosterEntryId).toBe(minionRoster?.id);
+    expect(detail?.encounterRoster.map((entry) => entry.label)).toEqual([
+      "Captain Vale",
+      "Ash Minion",
+    ]);
+    expect(detail?.scenes.find((item) => item.id === scene?.id)?.references[0]?.entity.title).toBe(
+      "Captain Vale",
+    );
+
+    const updatedCaptain = await getEntityForUser({
+      campaignId: campaign.id,
+      entityId: captain?.id ?? "",
+      userId: owner.id,
+    });
+    expect(updatedCaptain?.fields).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "currentHp", value: "13" })]),
+    );
+    await expect(
+      listCampaignSessionsForUser({
+        campaignId: campaign.id,
+        userId: owner.id,
+      }),
+    ).resolves.toHaveLength(1);
+    await expect(
+      listCampaignSessionsForUser({
+        campaignId: campaign.id,
+        userId: player.id,
+      }),
+    ).rejects.toThrow("Not authorized");
   });
 
   async function createUser(email: string) {

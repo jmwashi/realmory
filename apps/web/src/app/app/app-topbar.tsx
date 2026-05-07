@@ -1,7 +1,10 @@
+// Legacy AppTopbar — now integrated into AppShell.
+// This file remains for backward compat with settings page and other pages
+// that haven't switched to the new shell yet.
+
 import Link from "next/link";
 
 import { ThemeToggle } from "./theme-toggle";
-import { UserMenu } from "./user-menu";
 
 type NavItem = {
   current?: boolean;
@@ -11,36 +14,33 @@ type NavItem = {
 
 type AppTopbarProps = {
   navItems?: NavItem[];
-  userEmail: string;
-  userName: string | null;
+  userEmail?: string;
+  userName?: string | null;
 };
 
-export function AppTopbar({ navItems = [], userEmail, userName }: AppTopbarProps) {
+export function AppTopbar({ navItems = [] }: AppTopbarProps) {
   return (
-    <header className="topbar">
-      <Link aria-label="Realmory campaigns" className="brand" href="/app">
-        <span aria-hidden="true" className="brand-mark">
-          R
-        </span>
-        <span>Realmory</span>
-      </Link>
-
-      <nav aria-label="Primary navigation" className="main-nav">
+    <div className="topbar">
+      <div className="crumbs">
+        <Link href="/app" style={{ color: "var(--ink-3)", textDecoration: "none" }}>
+          Realmory
+        </Link>
         {navItems.map((item) => (
-          <Link
-            aria-current={item.current ? "page" : undefined}
-            href={item.href}
-            key={item.href + item.label}
-          >
-            {item.label}
-          </Link>
+          <span key={item.href + item.label}>
+            <span className="sep"> / </span>
+            <Link
+              href={item.href}
+              className={item.current ? "here" : ""}
+              style={{ color: item.current ? "var(--ink)" : "var(--ink-3)", textDecoration: "none" }}
+            >
+              {item.label}
+            </Link>
+          </span>
         ))}
-      </nav>
-
-      <div className="topbar-actions">
-        <ThemeToggle />
-        <UserMenu userEmail={userEmail} userName={userName} />
       </div>
-    </header>
+      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
+        <ThemeToggle />
+      </div>
+    </div>
   );
 }

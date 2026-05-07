@@ -1,11 +1,12 @@
 import { getCampaignForUser, listEntitiesForUser, listEntityTypesForCampaign } from "@realmory/db";
 import { entityTypeKeySchema } from "@realmory/domain";
+import { X } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireCurrentSession } from "@/lib/auth";
 
-import { AppTopbar } from "../../../../app/app-topbar";
+import { AppShell } from "../../../../app/app-shell";
 import { createEntityAction } from "../actions";
 import { EntityForm } from "../entity-form";
 
@@ -48,44 +49,44 @@ export default async function NewEntityPage({ params, searchParams }: NewEntityP
   ]);
 
   return (
-    <main className="app-shell">
-      <AppTopbar
-        navItems={[
-          { href: "/app", label: "Campaigns" },
-          { href: `/campaigns/${campaignId}`, label: campaign.campaignName },
-          { current: true, href: `/campaigns/${campaignId}/entities/new`, label: "New entity" },
-        ]}
+    <div className="r-root r-ledger" style={{ height: "100vh" }}>
+      <AppShell
         userEmail={session.user.email}
         userName={session.user.name}
-      />
-
-      <section className="panel entity-editor-panel">
-        <div className="entity-editor-header">
-          <div>
-            <p className="section-title">New campaign entity</p>
-            <h1>Create an entry</h1>
-            <p>
-              Add a person, place, faction, item, rule, note, or mystery. Use wiki links like
-              [[Brass Gate]] to connect the world.
-            </p>
+        campaignId={campaignId}
+        campaignName={campaign.campaignName}
+        crumbs={[{ label: "Library", href: `/campaigns/${campaignId}` }, "New entry"]}
+      >
+        <div style={{ padding: "24px 32px 48px", maxWidth: 900, margin: "0 auto" }}>
+          {/* Header */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+            <div>
+              <h1 className="display" style={{ margin: 0, fontSize: 32, lineHeight: 1.1 }}>
+                New <em>entry</em>
+              </h1>
+              <p style={{ margin: "4px 0 0", color: "var(--ink-2)", fontSize: 13 }}>
+                Add a person, place, faction, item, or note. Use [[wiki links]] to connect the world.
+              </p>
+            </div>
+            <Link
+              href={`/campaigns/${campaignId}`}
+              className="btn ghost sm"
+              style={{ textDecoration: "none" }}
+            >
+              <X size={13} /> Cancel
+            </Link>
           </div>
-          <Link
-            className="realmory-button realmory-button--secondary"
-            href={`/campaigns/${campaignId}`}
-          >
-            Cancel
-          </Link>
-        </div>
 
-        <EntityForm
-          action={createEntityAction}
-          campaignId={campaignId}
-          entityOptions={entityOptions}
-          entityTypes={entityTypes}
-          initialTitle={initialTitle}
-          initialTypeKey={initialTypeKey}
-        />
-      </section>
-    </main>
+          <EntityForm
+            action={createEntityAction}
+            campaignId={campaignId}
+            entityOptions={entityOptions}
+            entityTypes={entityTypes}
+            initialTitle={initialTitle}
+            initialTypeKey={initialTypeKey}
+          />
+        </div>
+      </AppShell>
+    </div>
   );
 }

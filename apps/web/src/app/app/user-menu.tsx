@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, LogOut, Settings } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -50,26 +51,42 @@ export function UserMenu({ userEmail, userName }: UserMenuProps) {
       <button
         aria-expanded={open}
         aria-haspopup="true"
-        className="user-menu-trigger"
+        className="btn ghost sm"
         onClick={() => setOpen(!open)}
+        style={{ display: "flex", alignItems: "center", gap: 6 }}
         type="button"
       >
-        <span className="user-avatar">{initials}</span>
-        <span className="user-menu-name">{displayName}</span>
+        <span className="avatar" style={{ width: 22, height: 22, fontSize: 9 }}>{initials}</span>
+        <span style={{ fontSize: 12, fontWeight: 500 }}>{displayName}</span>
+        <ChevronDown aria-hidden="true" size={12} />
       </button>
 
       {open && (
-        <div className="user-dropdown" role="menu">
-          <a className="user-dropdown-item" href="/app/settings" role="menuitem">
+        <div role="menu" style={{
+          position: "absolute", top: "calc(100% + 6px)", right: 0, minWidth: 160,
+          background: "var(--panel)", border: "1px solid var(--line)", borderRadius: 8,
+          boxShadow: "var(--shadow)", padding: 4, zIndex: 100,
+        }}>
+          <a href="/app/settings" role="menuitem" style={{
+            display: "flex", alignItems: "center", gap: 8, padding: "8px 12px",
+            borderRadius: 6, fontSize: 12.5, color: "var(--ink)", textDecoration: "none",
+            cursor: "pointer",
+          }}>
+            <Settings aria-hidden="true" size={13} />
             Settings
           </a>
-          <div className="user-dropdown-separator" />
+          <div style={{ height: 1, background: "var(--line)", margin: "4px 8px" }} />
           <button
-            className="user-dropdown-item user-dropdown-item--danger"
             onClick={() => void handleSignOut()}
             role="menuitem"
             type="button"
+            style={{
+              all: "unset", display: "flex", alignItems: "center", gap: 8, padding: "8px 12px",
+              borderRadius: 6, fontSize: 12.5, color: "var(--rust)", cursor: "pointer", width: "100%",
+              boxSizing: "border-box",
+            }}
           >
+            <LogOut aria-hidden="true" size={13} />
             Sign out
           </button>
         </div>

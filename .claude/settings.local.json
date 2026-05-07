@@ -29,7 +29,11 @@
       "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -d \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT title FROM entity WHERE \"\"campaignId\"\" = ''c7cda629-3e11-4780-97b7-e56f451be396'' ORDER BY \"\"createdAt\"\"\")",
       "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -d \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT name, \"\"lookupKey\"\" FROM entity_alias WHERE \"\"campaignId\"\" = ''c7cda629-3e11-4780-97b7-e56f451be396''\")",
       "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -d \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT el.\"\"targetText\"\", el.\"\"isResolved\"\", el.\"\"targetEntityId\"\" IS NOT NULL as has_target FROM entity_link el WHERE el.\"\"campaignId\"\" = ''c7cda629-3e11-4780-97b7-e56f451be396'' ORDER BY el.\"\"isResolved\"\", el.\"\"targetText\"\"\")",
-      "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -d \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT el.\"\"targetText\"\", el.\"\"isResolved\"\", el.\"\"targetEntityId\"\" IS NOT NULL as has_target FROM entity_link el WHERE el.\"\"campaignId\"\" = ''d93092e7-1fa8-424b-bb0e-f42bf2b6684b'' ORDER BY el.\"\"isResolved\"\", el.\"\"targetText\"\"\")"
+      "Bash(\"/c/Program Files/PostgreSQL/16/bin/psql.exe\" -d \"postgresql://realmory:realmory@localhost:5432/realmory\" -c \"SELECT el.\"\"targetText\"\", el.\"\"isResolved\"\", el.\"\"targetEntityId\"\" IS NOT NULL as has_target FROM entity_link el WHERE el.\"\"campaignId\"\" = ''d93092e7-1fa8-424b-bb0e-f42bf2b6684b'' ORDER BY el.\"\"isResolved\"\", el.\"\"targetText\"\"\")",
+      "Bash(ls -la /c/Users/jmwas/Projects/js/realmory/apps/web/src/app/campaigns/[campaignId]/sessions/)",
+      "Bash(npx prisma generate)",
+      "Bash(ls c:/Users/jmwas/Projects/js/realmory/apps/web/src/app/campaigns/[campaignId]/sessions/)",
+      "Bash(DATABASE_URL=\"postgresql://realmory:realmory@localhost:5432/realmory\" pnpm --filter @realmory/db exec prisma migrate deploy)"
     ]
   }
 }

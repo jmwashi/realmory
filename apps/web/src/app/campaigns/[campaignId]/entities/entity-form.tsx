@@ -1,5 +1,6 @@
 "use client";
 
+import { PlusCircle, Save } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import type {
@@ -42,92 +43,98 @@ export function EntityForm({
   const [selectedTypeKey, setSelectedTypeKey] = useState<string>(initialTypeKey);
   const selectedType = entityTypes.find((type) => type.key === selectedTypeKey) ?? entityTypes[0];
   const fieldValueByKey = useMemo(() => buildFieldValueMap(entity?.fields ?? []), [entity?.fields]);
-  const groupedFields = selectedType ? groupFields(selectedType.fields) : [];
+  const initialCombatReady = entity?.type.key === "character"
+    ? (fieldValueByKey.get("combatReady") ?? "false") === "true"
+    : false;
+  const [combatReady, setCombatReady] = useState(initialCombatReady);
+  const isCharacter = selectedTypeKey === "character";
+  const groupedFields = selectedType ? groupFields(selectedType.fields, isCharacter && !combatReady) : [];
 
   return (
-    <form action={action} className="entity-form">
+    <form action={action} style={{ display: "grid", gap: 20 }}>
       <input name="campaignId" type="hidden" value={campaignId} />
       {entity ? <input name="entityId" type="hidden" value={entity.id} /> : null}
 
-      <div className="entity-form-grid">
-        <label className="entity-form-span">
-          <span>Title</span>
-          <input
-            autoFocus={!entity}
-            defaultValue={entity?.title ?? initialTitle}
-            name="title"
-            placeholder="e.g. Captain Vale"
-            required
-            type="text"
-          />
-        </label>
+      <div className="panel" style={{ padding: 22 }}>
+        <div className="eyebrow" style={{ marginBottom: 14 }}>Basic info</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div className="form-group" style={{ gridColumn: "1 / -1" }}>
+            <label className="form-label">Title</label>
+            <input
+              autoFocus={!entity}
+              defaultValue={entity?.title ?? initialTitle}
+              name="title"
+              placeholder="e.g. Captain Vale"
+              required
+              type="text"
+            />
+          </div>
 
-        <label>
-          <span>Type</span>
-          <select
-            name="typeKey"
-            onChange={(event) => setSelectedTypeKey(event.target.value)}
-            value={selectedTypeKey}
-          >
-            {entityTypes.map((type) => (
-              <option key={type.key} value={type.key}>
-                {type.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div className="form-group">
+            <label className="form-label">Type</label>
+            <select
+              name="typeKey"
+              onChange={(event) => setSelectedTypeKey(event.target.value)}
+              value={selectedTypeKey}
+            >
+              {entityTypes.map((type) => (
+                <option key={type.key} value={type.key}>
+                  {type.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <label className="entity-form-span">
-          <span>Summary</span>
-          <WikiTextarea
-            campaignId={campaignId}
-            defaultValue={entity?.summary}
-            name="summary"
-            placeholder="Public-facing campaign memory for the DM side. Wiki-link with [[Brass Gate]]."
-            rows={4}
-          />
-        </label>
+          <div className="form-group" style={{ gridColumn: "1 / -1" }}>
+            <label className="form-label">Summary</label>
+            <WikiTextarea
+              campaignId={campaignId}
+              defaultValue={entity?.summary}
+              name="summary"
+              placeholder="Public-facing campaign memory for the DM side. Wiki-link with [[Brass Gate]]."
+              rows={4}
+            />
+          </div>
 
-        <label>
-          <span>Aliases</span>
-          <textarea
-            defaultValue={entity?.aliases.join("\n")}
-            name="aliases"
-            placeholder="One per line"
-            rows={4}
-          />
-        </label>
+          <div className="form-group">
+            <label className="form-label">Aliases</label>
+            <textarea
+              defaultValue={entity?.aliases.join("\n")}
+              name="aliases"
+              placeholder="One per line"
+              rows={4}
+            />
+          </div>
 
-        <label>
-          <span>Tags</span>
-          <textarea
-            defaultValue={entity?.tags.join(", ")}
-            name="tags"
-            placeholder="npc, mystery"
-            rows={4}
-          />
-        </label>
+          <div className="form-group">
+            <label className="form-label">Tags</label>
+            <textarea
+              defaultValue={entity?.tags.join(", ")}
+              name="tags"
+              placeholder="npc, mystery"
+              rows={4}
+            />
+          </div>
+        </div>
       </div>
 
       {selectedType ? (
-        <section className="entity-form-section" key={selectedType.key}>
-          <div>
-            <p className="section-title">{selectedType.name} fields</p>
-            <p>{selectedType.description}</p>
-          </div>
+        <div className="panel" style={{ padding: 22 }} key={selectedType.key}>
+          <div className="eyebrow" style={{ marginBottom: 4 }}>{selectedType.name} fields</div>
+          <p style={{ margin: "0 0 16px", fontSize: 12.5, color: "var(--ink-3)" }}>{selectedType.description}</p>
 
           {groupedFields.map((group) => {
             const open = isGroupOpenByDefault(group.key, isEdit);
 
             return (
-              <details className="entity-form-fieldset" key={group.key} open={open || undefined}>
-                <summary>
+              <details key={group.key} open={open || undefined} style={{ marginBottom: 14, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600, marginBottom: 10, display: "flex", alignItems: "center", gap: 8 }}>
                   {group.name}
-                  <span className="entity-form-field-count">
+                  <span className="mono" style={{ fontSize: 10.5, color: "var(--ink-4)", fontWeight: 400 }}>
                     {group.fields.length} {group.fields.length === 1 ? "field" : "fields"}
                   </span>
                 </summary>
-                <div className="entity-form-grid">
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
                   {group.fields.map((field) => {
                     const defaultValue =
                       entity?.type.key === selectedType.key
@@ -141,6 +148,11 @@ export function EntityForm({
                         entityOptions={entityOptions}
                         field={field}
                         key={field.key}
+                        onCheckboxChange={
+                          field.key === "combatReady" && isCharacter
+                            ? (checked) => setCombatReady(checked)
+                            : undefined
+                        }
                       />
                     );
                   })}
@@ -148,22 +160,29 @@ export function EntityForm({
               </details>
             );
           })}
-        </section>
+        </div>
       ) : null}
 
-      <label>
-        <span>Private DM notes</span>
-        <WikiTextarea
-          campaignId={campaignId}
-          defaultValue={entity?.dmNotes}
-          name="dmNotes"
-          placeholder="Secrets, prep, reminders, and links only DMs can see."
-          rows={7}
-        />
-      </label>
+      <div className="panel" style={{ padding: 22 }}>
+        <div className="form-group">
+          <label className="form-label">Private DM notes</label>
+          <WikiTextarea
+            campaignId={campaignId}
+            defaultValue={entity?.dmNotes}
+            name="dmNotes"
+            placeholder="Secrets, prep, reminders, and links only DMs can see."
+            rows={7}
+          />
+        </div>
+      </div>
 
-      <div className="entity-form-actions">
-        <button className="realmory-button realmory-button--primary" type="submit">
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button className="btn primary" type="submit">
+          {entity ? (
+            <Save aria-hidden="true" size={12} />
+          ) : (
+            <PlusCircle aria-hidden="true" size={12} />
+          )}
           {entity ? "Save entity" : "Create entity"}
         </button>
       </div>
@@ -183,8 +202,11 @@ function buildFieldValueMap(fields: EntityFieldSummary[]) {
   return new Map(fields.map((field) => [field.key, field.value]));
 }
 
-function groupFields(fields: readonly EntityFieldDefinition[]) {
+const combatHiddenGroups: ReadonlySet<EntityFieldGroupKey> = new Set(["combat"]);
+
+function groupFields(fields: readonly EntityFieldDefinition[], hideCombat: boolean = false) {
   return entityFieldGroups
+    .filter((group) => !(hideCombat && combatHiddenGroups.has(group.key)))
     .map((group) => ({
       ...group,
       fields: fields
@@ -199,30 +221,39 @@ function EntityFieldControl({
   defaultValue,
   entityOptions,
   field,
+  onCheckboxChange,
 }: {
   campaignId: string;
   defaultValue: string;
   entityOptions: EntitySummary[];
   field: EntityFieldDefinition;
+  onCheckboxChange?: ((checked: boolean) => void) | undefined;
 }) {
   const name = `field:${field.key}`;
-  const spanClassName =
-    field.kind === "textarea" || field.kind === "multiselect" ? "entity-form-span" : undefined;
+  const spanStyle =
+    field.kind === "textarea" || field.kind === "multiselect" ? { gridColumn: "1 / -1" } : undefined;
 
   if (field.kind === "checkbox") {
     return (
-      <label className="entity-checkbox-field">
-        <input defaultChecked={defaultValue === "true"} name={name} type="checkbox" value="true" />
-        <span>{field.label}</span>
-      </label>
+      <div className="form-group" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <input
+          defaultChecked={defaultValue === "true"}
+          name={name}
+          onChange={onCheckboxChange ? (e) => onCheckboxChange(e.target.checked) : undefined}
+          type="checkbox"
+          value="true"
+          style={{ width: "auto" }}
+        />
+        <label className="form-label" style={{ margin: 0 }}>{field.label}</label>
+      </div>
     );
   }
 
   return (
-    <label className={spanClassName}>
-      <span>{field.label}</span>
+    <div className="form-group" style={spanStyle}>
+      <label className="form-label">{field.label}</label>
       {renderFieldInput({ campaignId, defaultValue, entityOptions, field, name })}
-    </label>
+    </div>
   );
 }
 
@@ -297,7 +328,9 @@ function renderFieldInput({
         </select>
       );
     case "textarea":
-      return <WikiTextarea campaignId={campaignId} defaultValue={defaultValue} name={name} rows={4} />;
+      return (
+        <WikiTextarea campaignId={campaignId} defaultValue={defaultValue} name={name} rows={4} />
+      );
     case "text":
       return <input defaultValue={defaultValue} name={name} type="text" />;
   }

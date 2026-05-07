@@ -5,16 +5,23 @@ import {
   canCreateCampaignInWorkspace,
   canEditCampaignEntities,
   canManageWorkspace,
+  canPrepCampaign,
   canPublishReveal,
   canViewCampaignEntities,
   coreEntityTypeDefinitions,
+  createCampaignSessionInputSchema,
+  createDiceRollLogInputSchema,
+  createEncounterRosterEntryInputSchema,
   createCampaignInputSchema,
   createEntityInputSchema,
+  createSessionSceneInputSchema,
   databaseRoleToCampaignRole,
+  diceNotationSchema,
   normalizeEntityFieldValue,
   normalizeEntityLookupKey,
   parseWikiLinks,
   roleCan,
+  updateSessionScratchpadInputSchema,
   validateEntityFieldDefinitions,
 } from ".";
 
@@ -29,9 +36,15 @@ describe("campaign role permissions", () => {
 
   it("keeps players out of private prep permissions", () => {
     expect(roleCan("player", "campaign:prep")).toBe(false);
+    expect(canPrepCampaign("player")).toBe(false);
     expect(canViewCampaignEntities("player")).toBe(false);
     expect(canEditCampaignEntities("player")).toBe(false);
     expect(canPublishReveal("player")).toBe(false);
+  });
+
+  it("allows owners and co-DMs to use the session cockpit", () => {
+    expect(canPrepCampaign("owner")).toBe(true);
+    expect(canPrepCampaign("co-dm")).toBe(true);
   });
 
   it("allows owners and co-DMs to use private campaign entities", () => {
@@ -238,5 +251,73 @@ describe("campaign role permissions", () => {
     expect(location ? normalizeEntityFieldValue(location, "Brass Gate") : "").toBe(
       "[[Brass Gate]]",
     );
+  });
+
+  it("validates session cockpit inputs", () => {
+    const campaignId = "2f6eb2f6-534d-49f7-821e-780d838ad4d2";
+    const sessionId = "7ebf8d4e-e71b-43a5-b9fd-e064b1c93c5f";
+    const entityId = "8a0b786a-6f77-47fd-829d-15f3ec90ca13";
+
+    expect(
+      createCampaignSessionInputSchema.parse({
+        campaignId,
+        title: "Session 12",
+      }),
+    ).toMatchObject({
+      summary: "",
+      title: "Session 12",
+    });
+    expect(
+      createSessionSceneInputSchema.parse({
+        campaignId,
+        sessionId,
+        title: "The Ash Gate",
+      }),
+    ).toMatchObject({
+      status: "planned",
+      title: "The Ash Gate",
+    });
+    expect(
+      createEncounterRosterEntryInputSchema.parse({
+        campaignId,
+        entityId,
+        initiative: 17,
+        label: "Ash Knight",
+        sessionId,
+      }),
+    ).toMatchObject({
+      isHidden: false,
+      label: "Ash Knight",
+    });
+    expect(
+      updateSessionScratchpadInputSchema.parse({
+        campaignId,
+        scratchpad: "Party spent too long arguing with the door.",
+        sessionId,
+      }),
+    ).toMatchObject({
+      scratchpad: "Party spent too long arguing with the door.",
+    });
+    expect(
+      createDiceRollLogInputSchema.parse({
+        breakdown: "1d20: [17] = 17",
+        campaignId,
+        notation: "1d20+4",
+        sessionId,
+        total: 21,
+      }),
+    ).toMatchObject({
+      notation: "1d20+4",
+      total: 21,
+    });
+    expect(diceNotationSchema.parse("2d6+3")).toBe("2d6+3");
+    expect(diceNotationSchema.parse("round(4d10/3)")).toBe("round(4d10/3)");
+    expect(() =>
+      createEncounterRosterEntryInputSchema.parse({
+        campaignId,
+        sessionId,
+      }),
+    ).toThrow();
+    expect(() => diceNotationSchema.parse("1d20\n1d6")).toThrow();
   });
 });

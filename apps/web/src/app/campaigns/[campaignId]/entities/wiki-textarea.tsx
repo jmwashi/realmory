@@ -8,8 +8,10 @@ type WikiTextareaProps = {
   campaignId: string;
   defaultValue?: string | undefined;
   name: string;
+  onValueChange?: ((value: string) => void) | undefined;
   placeholder?: string | undefined;
   rows?: number | undefined;
+  value?: string | undefined;
 };
 
 type SearchResult = {
@@ -42,8 +44,10 @@ export function WikiTextarea({
   campaignId,
   defaultValue,
   name,
+  onValueChange,
   placeholder,
   rows,
+  value,
 }: WikiTextareaProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -103,6 +107,7 @@ export function WikiTextarea({
 
     // Update textarea value and cursor position
     textarea.value = newValue;
+    onValueChange?.(newValue);
     const newCursorPos = before.length + inserted.length;
     textarea.selectionStart = newCursorPos;
     textarea.selectionEnd = newCursorPos;
@@ -114,8 +119,9 @@ export function WikiTextarea({
     close();
   }
 
-  function handleInput() {
-    const textarea = textareaRef.current;
+  function handleInput(e: React.FormEvent<HTMLTextAreaElement>) {
+    const textarea = e.currentTarget;
+    onValueChange?.(textarea.value);
     if (!textarea) return;
 
     const linkQuery = getOpenWikiLink(textarea.value, textarea.selectionStart);
@@ -168,7 +174,7 @@ export function WikiTextarea({
     <div className="wiki-textarea-wrapper">
       <textarea
         ref={textareaRef}
-        defaultValue={defaultValue}
+        defaultValue={value === undefined ? defaultValue : undefined}
         name={name}
         onBlur={() => {
           // Delay close so click on dropdown item registers first
@@ -178,6 +184,7 @@ export function WikiTextarea({
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
         rows={rows}
+        value={value}
       />
       {open && (
         <div ref={dropdownRef} className="wiki-autocomplete">

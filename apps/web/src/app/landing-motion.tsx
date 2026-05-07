@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { motion } from "framer-motion";
 
 type FadeInProps = {
@@ -66,10 +66,15 @@ export function StaggerChildren({
   );
 }
 
-export function StaggerItem({ children, className }: { children: ReactNode; className?: string }) {
+type StaggerItemProps = ComponentPropsWithoutRef<typeof motion.article> & {
+  children: ReactNode;
+};
+
+export function StaggerItem({ children, className, ...props }: StaggerItemProps) {
   return (
     <motion.article
       className={className}
+      {...props}
       variants={{
         hidden: { opacity: 0, y: 20 },
         visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" } },

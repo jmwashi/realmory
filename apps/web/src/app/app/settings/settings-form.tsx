@@ -1,5 +1,6 @@
 "use client";
 
+import { KeyRound, Save } from "lucide-react";
 import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
@@ -51,23 +52,24 @@ export function SettingsForm({ currentEmail, currentName }: SettingsFormProps) {
 
   return (
     <>
-      <div className="settings-card">
-        <h2>Profile</h2>
-        <p>How you appear across your campaigns.</p>
-        <form className="auth-form" onSubmit={(e) => void handleNameSubmit(e)}>
-          <label>
-            <span>Display name</span>
+      <div className="panel" style={{ padding: 24, marginBottom: 16 }}>
+        <div className="eyebrow" style={{ marginBottom: 6 }}>Profile</div>
+        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--ink-2)" }}>How you appear across your campaigns.</p>
+        <form onSubmit={(e) => void handleNameSubmit(e)} style={{ display: "grid", gap: 14 }}>
+          <div className="form-group">
+            <label className="form-label">Display name</label>
             <input name="name" onChange={(e) => setName(e.target.value)} type="text" value={name} />
-          </label>
-          <label>
-            <span>Email</span>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Email</label>
             <input disabled name="email" type="email" value={currentEmail} />
-          </label>
+          </div>
           <button
-            className="realmory-button realmory-button--primary"
+            className="btn primary"
             disabled={nameStatus === "saving"}
             type="submit"
           >
+            <Save aria-hidden="true" size={12} />
             {nameStatus === "saving"
               ? "Saving..."
               : nameStatus === "saved"
@@ -77,12 +79,12 @@ export function SettingsForm({ currentEmail, currentName }: SettingsFormProps) {
         </form>
       </div>
 
-      <div className="settings-card">
-        <h2>Password</h2>
-        <p>Change the password for your account.</p>
-        <form className="auth-form" onSubmit={(e) => void handlePasswordSubmit(e)}>
-          <label>
-            <span>Current password</span>
+      <div className="panel" style={{ padding: 24 }}>
+        <div className="eyebrow" style={{ marginBottom: 6 }}>Password</div>
+        <p style={{ margin: "0 0 16px", fontSize: 13, color: "var(--ink-2)" }}>Change the password for your account.</p>
+        <form onSubmit={(e) => void handlePasswordSubmit(e)} style={{ display: "grid", gap: 14 }}>
+          <div className="form-group">
+            <label className="form-label">Current password</label>
             <input
               autoComplete="current-password"
               minLength={8}
@@ -90,9 +92,9 @@ export function SettingsForm({ currentEmail, currentName }: SettingsFormProps) {
               required
               type="password"
             />
-          </label>
-          <label>
-            <span>New password</span>
+          </div>
+          <div className="form-group">
+            <label className="form-label">New password</label>
             <input
               autoComplete="new-password"
               minLength={8}
@@ -100,17 +102,18 @@ export function SettingsForm({ currentEmail, currentName }: SettingsFormProps) {
               required
               type="password"
             />
-          </label>
+          </div>
           {passwordError ? (
-            <p aria-live="polite" className="form-error">
+            <p aria-live="polite" style={{ margin: 0, fontSize: 12.5, color: "var(--rust)", fontWeight: 500 }}>
               {passwordError}
             </p>
           ) : null}
           <button
-            className="realmory-button realmory-button--primary"
+            className="btn primary"
             disabled={passwordStatus === "saving"}
             type="submit"
           >
+            <KeyRound aria-hidden="true" size={12} />
             {passwordStatus === "saving"
               ? "Updating..."
               : passwordStatus === "saved"
