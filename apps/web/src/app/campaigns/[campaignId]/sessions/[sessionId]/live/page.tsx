@@ -6,15 +6,12 @@ import {
   getCampaignForUser,
   getCampaignSessionForUser,
   listCampaignsForUser,
-  listEntitiesForUser,
   setActiveCampaignSessionForUser,
 } from "@realmory/db";
 
 import { requireCurrentSession } from "@/lib/auth";
-import { listCombatReadyCharacters } from "@/lib/combat-ready";
 
 import { AppShell } from "../../../../../app/app-shell";
-import { InitiativePanel } from "./initiative-panel";
 import { SceneCombat } from "./scene-combat";
 import { SceneFreeform } from "./scene-freeform";
 import { SceneNarrative } from "./scene-narrative";
@@ -33,10 +30,9 @@ export const dynamic = "force-dynamic";
 export default async function LiveCockpitPage({ params }: LiveCockpitPageProps) {
   const { campaignId, sessionId } = await params;
   const authSession = await requireCurrentSession();
-  const [campaign, session, entities, allCampaigns] = await Promise.all([
+  const [campaign, session, allCampaigns] = await Promise.all([
     getCampaignForUser({ campaignId, userId: authSession.user.id }),
     getCampaignSessionForUser({ campaignId, sessionId, userId: authSession.user.id }),
-    listEntitiesForUser({ campaignId, userId: authSession.user.id }),
     listCampaignsForUser(authSession.user.id),
   ]);
 
@@ -52,8 +48,9 @@ export default async function LiveCockpitPage({ params }: LiveCockpitPageProps) 
   });
 
   const activeScene = session.scenes.find((s) => s.isActive) ?? session.scenes[0] ?? null;
-  const isCombat = activeScene?.sceneType === "combat";
-  const combatReadyEntities = listCombatReadyCharacters(entities);
+  const encounterHref = activeScene?.encounterRun
+    ? `/campaigns/${campaignId}/encounters/${activeScene.encounterRun.encounterId}/runs/${activeScene.encounterRun.id}`
+    : `/campaigns/${campaignId}/sessions/${sessionId}`;
 
   return (
     <div className="r-root r-ledger" style={{ height: "100vh" }}>
@@ -69,16 +66,7 @@ export default async function LiveCockpitPage({ params }: LiveCockpitPageProps) 
           "Live",
         ]}
       >
-        <div className={`cockpit ${isCombat ? "cockpit--combat" : "cockpit--narrative"}`}>
-          {/* Initiative panel, only for combat scenes */}
-          {isCombat && (
-            <InitiativePanel
-              campaignId={campaignId}
-              entities={combatReadyEntities}
-              session={session}
-            />
-          )}
-
+        <div className="cockpit cockpit--narrative">
           {/* Scene area */}
           <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
             {/* Scene header */}
@@ -98,7 +86,7 @@ export default async function LiveCockpitPage({ params }: LiveCockpitPageProps) 
                 Prep view
               </Link>
               <Link
-                href={`/campaigns/${campaignId}/sessions/${sessionId}/encounter`}
+                href={encounterHref}
                 className="btn sm"
                 style={{ textDecoration: "none" }}
               >

@@ -12,7 +12,7 @@
   font-feature-settings: "ss01", "cv11";
   color: var(--ink);
   background: var(--bg);
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
   font-synthesis: none;
 }
 .r-root * { box-sizing: border-box; }
@@ -24,7 +24,7 @@
 .r-root .display {
   font-family: var(--font-display, "Instrument Serif", "Source Serif Pro", Georgia, serif);
   font-weight: 400;
-  letter-spacing: -0.015em;
+  letter-spacing: 0;
   font-feature-settings: "ss01";
 }
 
@@ -217,7 +217,7 @@
   display: grid; place-items: center;
   font-weight: 700;
   font-size: 13px;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   position: relative;
   overflow: hidden;
 }
@@ -232,7 +232,7 @@
 .r-root .brand-name {
   font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
 }
 .r-root .brand-sub {
   margin-left: auto;
@@ -429,7 +429,7 @@
   background: var(--panel);
   color: var(--ink);
   cursor: pointer;
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
   white-space: nowrap;
   font-family: inherit;
   text-decoration: none;
@@ -457,7 +457,7 @@
   background: var(--panel-2);
   color: var(--ink-2);
   border: 1px solid var(--line);
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 .r-root .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); }
@@ -1785,6 +1785,233 @@
   grid-column: 2;
 }
 
+/* ── Initiative: faction borders ── */
+.r-root .initiative-entry--hostile { border-left: 3px solid var(--rust); }
+.r-root .initiative-entry--friendly { border-left: 3px solid var(--accent); }
+.r-root .initiative-entry--neutral { border-left: 3px solid var(--brass); }
+
+/* ── Initiative: dead / defeated ── */
+.r-root .initiative-entry--out {
+  opacity: 0.5;
+}
+.r-root .initiative-entry--out .initiative-entry-name {
+  text-decoration: line-through;
+}
+
+/* ── Initiative: conditions ── */
+.r-root .initiative-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 4px;
+  padding-left: 32px;
+}
+
+.r-root .condition-chip {
+  all: unset;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--rust);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 600;
+  gap: 3px;
+  letter-spacing: 0.02em;
+  padding: 2px 6px;
+  text-transform: uppercase;
+}
+
+.r-root .condition-chip:hover {
+  background: var(--rust);
+  border-color: var(--rust);
+  color: var(--parchment);
+}
+
+/* ── Initiative: entry actions row ── */
+.r-root .initiative-entry-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  padding-left: 32px;
+}
+
+/* ── Initiative: condition dropdown ── */
+.r-root .condition-dropdown {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 6px;
+  max-width: 240px;
+  padding: 6px;
+}
+
+.r-root .condition-dropdown-item {
+  all: unset;
+  border-radius: 4px;
+  color: var(--ink-2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 3px 7px;
+}
+
+.r-root .condition-dropdown-item:hover {
+  background: var(--accent);
+  color: var(--parchment);
+}
+
+/* ── Initiative: add combatant tabs ── */
+.r-root .add-combatant-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.r-root .add-combatant-tab {
+  all: unset;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  flex: 1;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 4px 0;
+  text-align: center;
+}
+
+.r-root .add-combatant-tab:hover { color: var(--ink-2); }
+.r-root .add-combatant-tab--active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* ── HP bar wide (combatant card / encounter active sheet) ── */
+.r-root .hp-bar-wide {
+  background: var(--line);
+  border-radius: 4px;
+  height: 8px;
+  overflow: hidden;
+  width: 100%;
+}
+
+/* ── Combat HP actions (delta buttons) ── */
+.r-root .combat-hp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* ── Ability strip (compact single row) ── */
+.r-root .ability-strip {
+  display: flex;
+  gap: 4px;
+}
+
+.r-root .ability-strip-cell {
+  align-items: center;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 4px;
+}
+
+.r-root .ability-strip-cell span {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+}
+
+/* ── Now/Next grid (scene-combat) ── */
+.r-root .now-next-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* ── Scene reference chips ── */
+.r-root .scene-reference-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ── Encounter header layout fix ── */
+.r-root .encounter-header {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+/* ── Encounter note row: faction init colors ── */
+.r-root .encounter-note-init { text-align: center; }
+.r-root .encounter-note-init--hostile { color: var(--rust); }
+.r-root .encounter-note-init--friendly { color: var(--accent); }
+.r-root .encounter-note-init--neutral { color: var(--brass); }
+.r-root .encounter-note-row--dead {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+/* ── Session sections ── */
+.r-root .session-section {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.r-root .session-section-header {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.r-root .session-section-title-input {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 4px 6px;
+  text-transform: uppercase;
+}
+
+.r-root .session-section-title-input:focus {
+  border-color: var(--line-2);
+  outline: none;
+}
+
+.r-root .session-add-section {
+  border: 1px dashed var(--line-2);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+}
+
+/* ── Encounter setup rows: faction colors ── */
+.r-root .encounter-setup-row--hostile { border-left: 3px solid var(--rust); padding-left: 8px; }
+.r-root .encounter-setup-row--friendly { border-left: 3px solid var(--accent); padding-left: 8px; }
+.r-root .encounter-setup-row--neutral { border-left: 3px solid var(--brass); padding-left: 8px; }
+
 /* ══════════════════════════════════════════════════════════════
    Responsive
    ══════════════════════════════════════════════════════════════ */
@@ -1846,5 +2073,585 @@
 @media (max-width: 640px) {
   .r-root .search {
     display: none;
+  }
+}
+
+/* New encounter library + notepad */
+.r-root .encounter-library-page,
+.r-root .encounter-detail-page {
+  height: 100%;
+  overflow-y: auto;
+  padding: 24px 32px 48px;
+}
+
+.r-root .encounter-library-page {
+  margin: 0 auto;
+  max-width: 1280px;
+}
+
+.r-root .encounter-library-header {
+  align-items: flex-end;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.r-root .encounter-library-header h1 {
+  font-size: 46px;
+  line-height: 1.02;
+  margin: 0;
+}
+
+.r-root .encounter-flair {
+  color: var(--brass);
+  margin-top: 8px;
+}
+
+.r-root .encounter-library-header p,
+.r-root .encounter-section-heading p,
+.r-root .encounter-toolbar p,
+.r-root .encounter-detail-stat p,
+.r-root .encounter-side-note p {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin: 4px 0 0;
+}
+
+.r-root .encounter-library-layout,
+.r-root .encounter-detail-page {
+  align-items: start;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.r-root .encounter-card-grid,
+.r-root .encounter-detail-main,
+.r-root .encounter-detail-side,
+.r-root .encounter-run-list,
+.r-root .encounter-template-list {
+  display: grid;
+  gap: 10px;
+}
+
+.r-root .encounter-library-card {
+  color: inherit;
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  text-decoration: none;
+}
+
+.r-root .encounter-library-card:hover,
+.r-root .encounter-run-row:hover {
+  border-color: var(--line-2);
+}
+
+.r-root .encounter-card-topline,
+.r-root .encounter-detail-titlebar,
+.r-root .encounter-section-heading,
+.r-root .encounter-toolbar,
+.r-root .encounter-run-row,
+.r-root .scene-encounter-current,
+.r-root .scene-encounter-actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.r-root .encounter-card-topline .mono {
+  color: var(--ink-3);
+  font-size: 10.5px;
+  margin-left: auto;
+}
+
+.r-root .encounter-library-card h2,
+.r-root .encounter-empty-state h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.r-root .encounter-library-card p,
+.r-root .encounter-empty-state p,
+.r-root .encounter-muted,
+.r-root .scene-encounter-empty p {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin: 0;
+}
+
+.r-root .encounter-empty-state {
+  align-items: center;
+  color: var(--ink-3);
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 36px;
+  text-align: center;
+}
+
+.r-root .encounter-create-form,
+.r-root .encounter-danger-form,
+.r-root .encounter-add-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+}
+
+.r-root .encounter-side-note,
+.r-root .encounter-detail-stat {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+}
+
+.r-root .encounter-brief-form,
+.r-root .encounter-template-section,
+.r-root .encounter-runs-section {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.r-root .encounter-detail-titlebar {
+  justify-content: space-between;
+}
+
+.r-root .encounter-title-input {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--ink);
+  font-family: var(--font-display, "Instrument Serif", Georgia, serif);
+  font-size: 32px;
+  line-height: 1.05;
+  padding: 2px 0;
+  width: min(680px, 100%);
+}
+
+.r-root .encounter-title-input:focus {
+  border-color: var(--line-2);
+  outline: none;
+  padding-left: 6px;
+}
+
+.r-root .encounter-brief-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.r-root .encounter-template-row,
+.r-root .encounter-run-row {
+  align-items: center;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: inherit;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 12px minmax(0, 1fr) 90px 70px;
+  padding: 9px 10px;
+  text-decoration: none;
+}
+
+.r-root .encounter-template-row .markdown-text {
+  grid-column: 2 / -1;
+}
+
+.r-root .encounter-run-row {
+  grid-template-columns: 88px minmax(0, 1fr) 90px 110px;
+}
+
+.r-root .encounter-faction-dot {
+  border-radius: 999px;
+  display: block;
+  height: 8px;
+  width: 8px;
+}
+
+.r-root .encounter-faction-dot--hostile { background: var(--rust); }
+.r-root .encounter-faction-dot--friendly { background: var(--accent); }
+.r-root .encounter-faction-dot--neutral { background: var(--brass); }
+
+.r-root .encounter-add-line {
+  border: 1px dashed var(--line-2);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 120px auto;
+  padding: 10px;
+}
+
+.r-root .encounter-add-line .encounter-check-line,
+.r-root .encounter-add-line .encounter-add-fields,
+.r-root .encounter-add-line textarea {
+  grid-column: 1 / -1;
+}
+
+.r-root .scene-encounter-attachment {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 14px;
+}
+
+.r-root .scene-encounter-current,
+.r-root .scene-encounter-empty {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.r-root .scene-encounter-current > div:first-child {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+
+.r-root .scene-encounter-current span,
+.r-root .scene-encounter-live-link small {
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.r-root .scene-encounter-actions {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.r-root .scene-encounter-select-form {
+  display: flex;
+  gap: 6px;
+  min-width: min(420px, 100%);
+}
+
+.r-root .scene-encounter-live-link {
+  align-items: center;
+  color: inherit;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 16px;
+  text-decoration: none;
+}
+
+.r-root .scene-encounter-live-link span:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.r-root .encounter-notepad {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  height: 100%;
+  min-height: 0;
+}
+
+.r-root .encounter-notepad-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px 48px;
+}
+
+.r-root .encounter-run-rail {
+  background: var(--bg-2);
+  border-left: 1px solid var(--line);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.r-root .encounter-notepad-header,
+.r-root .encounter-turn-strip,
+.r-root .encounter-round-card,
+.r-root .encounter-combatant-edit,
+.r-root .encounter-row-actions,
+.r-root .encounter-row-details,
+.r-root .encounter-condition-line,
+.r-root .encounter-hp-delta-form {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.r-root .encounter-notepad-header {
+  justify-content: space-between;
+}
+
+.r-root .encounter-notepad-header h1 {
+  font-size: 32px;
+  line-height: 1.05;
+  margin: 0;
+}
+
+.r-root .encounter-notepad-header p {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  margin: 4px 0 0;
+}
+
+.r-root .encounter-notepad-header form {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.r-root .encounter-turn-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr 160px;
+}
+
+.r-root .encounter-turn-card,
+.r-root .encounter-round-card {
+  display: grid;
+  gap: 4px;
+  min-height: 84px;
+  padding: 14px;
+}
+
+.r-root .encounter-turn-card--active {
+  border-color: var(--accent);
+}
+
+.r-root .encounter-turn-card strong {
+  font-size: 16px;
+}
+
+.r-root .encounter-turn-card span {
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+
+.r-root .encounter-round-card {
+  align-content: center;
+  grid-template-columns: 1fr auto;
+}
+
+.r-root .encounter-round-card strong {
+  color: var(--accent);
+  font-size: 28px;
+}
+
+.r-root .encounter-round-card form {
+  display: flex;
+  gap: 4px;
+}
+
+.r-root .encounter-combatants-panel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.r-root .encounter-toolbar {
+  justify-content: flex-end;
+}
+
+.r-root .encounter-toolbar > div {
+  margin-right: auto;
+}
+
+.r-root .encounter-combatant-table {
+  display: grid;
+  gap: 6px;
+}
+
+.r-root .encounter-table-head,
+.r-root .encounter-combatant-edit {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 54px minmax(150px, 1fr) 130px 58px minmax(230px, 0.9fr) 34px;
+}
+
+.r-root .encounter-table-head {
+  color: var(--ink-3);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0 8px;
+  text-transform: uppercase;
+}
+
+.r-root .encounter-combatant-row {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+}
+
+.r-root .encounter-combatant-row--active {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.r-root .encounter-combatant-edit input,
+.r-root .encounter-combatant-edit select,
+.r-root .encounter-add-card input,
+.r-root .encounter-add-card select {
+  height: 30px;
+  font-size: 11.5px;
+}
+
+.r-root .encounter-row-note-input {
+  grid-column: 1 / -1;
+  min-height: 54px;
+  font-size: 11.5px;
+}
+
+.r-root .encounter-hp-edit {
+  align-items: center;
+  display: grid;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.r-root .encounter-hp-edit span {
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.r-root .encounter-state-edit {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 1fr auto auto;
+}
+
+.r-root .encounter-state-edit label,
+.r-root .encounter-check-line {
+  align-items: center;
+  color: var(--ink-3);
+  display: flex;
+  font-size: 10.5px;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.r-root .encounter-row-actions {
+  justify-content: flex-end;
+}
+
+.r-root .encounter-row-details {
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+  padding-top: 8px;
+}
+
+.r-root .encounter-hp-delta-form input {
+  height: 26px;
+  width: 108px;
+}
+
+.r-root .encounter-condition-line {
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.r-root .encounter-condition-line form {
+  align-items: center;
+  display: flex;
+  gap: 4px;
+}
+
+.r-root .encounter-condition-line select {
+  font-size: 11px;
+  height: 26px;
+}
+
+.r-root .encounter-add-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.r-root .encounter-add-fields {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: 1fr 130px;
+}
+
+.r-root .encounter-add-fields--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.r-root .encounter-stat-reference {
+  padding: 14px 16px;
+}
+
+.r-root .encounter-stat-reference summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.r-root .encounter-stat-grid {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+.r-root .encounter-stat-grid span {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: grid;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  gap: 2px;
+  padding: 7px;
+}
+
+.r-root .encounter-stat-grid strong {
+  color: var(--ink-3);
+  font-size: 9px;
+}
+
+.r-root .encounter-stat-notes {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+@media (max-width: 900px) {
+  .r-root .encounter-library-layout,
+  .r-root .encounter-detail-page,
+  .r-root .encounter-notepad,
+  .r-root .encounter-turn-strip,
+  .r-root .encounter-add-grid,
+  .r-root .encounter-brief-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .r-root .encounter-run-rail {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .r-root .encounter-table-head {
+    display: none;
+  }
+
+  .r-root .encounter-combatant-edit,
+  .r-root .encounter-add-line,
+  .r-root .encounter-run-row,
+  .r-root .encounter-template-row,
+  .r-root .encounter-add-fields,
+  .r-root .encounter-add-fields--four,
+  .r-root .encounter-stat-notes {
+    grid-template-columns: 1fr;
+  }
+
+  .r-root .encounter-stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

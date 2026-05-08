@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   Clock,
+  Dices,
   Flag,
   Home,
   Map,
@@ -57,8 +58,9 @@ export function AppSidebar({ userEmail, userName, campaignId, campaignName, camp
 
   const isActive = (id: string) => {
     if (id === "dashboard") return pathname === "/app";
-    if (id === "library") return pathname?.includes("/campaigns/") && !pathname?.includes("/sessions/");
+    if (id === "library") return pathname?.includes("/campaigns/") && !pathname?.includes("/sessions/") && !pathname?.includes("/encounters");
     if (id === "cockpit") return pathname?.includes("/sessions/");
+    if (id === "encounters") return pathname?.includes("/encounters");
     return false;
   };
 
@@ -66,6 +68,7 @@ export function AppSidebar({ userEmail, userName, campaignId, campaignName, camp
     { id: "dashboard", label: "Home", icon: Home, href: "/app" },
     { id: "library", label: "Library", icon: BookOpen, href: campaignId ? `/campaigns/${campaignId}` : "/app" },
     { id: "cockpit", label: "Sessions", icon: Swords, href: campaignId ? `/campaigns/${campaignId}/sessions` : "/app" },
+    { id: "encounters", label: "Encounters", icon: Dices, href: campaignId ? `/campaigns/${campaignId}/encounters` : "/app" },
   ];
 
   const libraryItems = [
@@ -198,7 +201,7 @@ export function AppSidebar({ userEmail, userName, campaignId, campaignName, camp
         <div className="avatar">{initials}</div>
         <div className="who">
           {displayName}
-          <small>Owner · Pro</small>
+          <small>Owner / Pro</small>
         </div>
         <Link href="/app/settings" style={{ marginLeft: "auto", color: "var(--ink-3)" }}>
           <Settings size={14} />

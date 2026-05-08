@@ -131,6 +131,7 @@ model Campaign {
   entityTags      EntityTag[]
   entityTypes     EntityType[]
   entities        Entity[]
+  encounters      Encounter[]
   members         CampaignMember[]
   sessions        CampaignSession[]
   diceRolls       DiceRollLog[]     @relation("CampaignDiceRolls")
@@ -191,13 +192,13 @@ model Entity {
   updatedBy              User                   @relation("EntityUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
   createdAt              DateTime               @default(now())
   updatedAt              DateTime               @updatedAt
-  aliases                EntityAlias[]
-  fields                 EntityField[]
-  sessionReferences      SessionReference[]
-  encounterRosterEntries EncounterRosterEntry[]
-  inboundLinks           EntityLink[]           @relation("EntityInboundLinks")
-  outboundLinks          EntityLink[]           @relation("EntityOutboundLinks")
-  taggings               EntityTagging[]
+  aliases             EntityAlias[]
+  encounterCombatants EncounterCombatant[]
+  fields              EntityField[]
+  sessionReferences   SessionReference[]
+  inboundLinks        EntityLink[]           @relation("EntityInboundLinks")
+  outboundLinks       EntityLink[]           @relation("EntityOutboundLinks")
+  taggings            EntityTagging[]
 
   @@unique([campaignId, lookupKey])
   @@index([campaignId, typeId])
@@ -289,34 +290,32 @@ model EntityLink {
 }
 
 model CampaignSession {
-  id                  String                 @id @default(uuid())
-  campaignId          String
-  campaign            Campaign               @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  title               String
-  summary             String                 @default("")
-  status              String                 @default("planned")
-  scratchpad          String                 @default("")
-  scheduledAt         DateTime?
-  currentRound        Int                    @default(1)
-  activeRosterEntryId String?
-  activeRosterEntry   EncounterRosterEntry?  @relation("SessionActiveRosterEntry", fields: [activeRosterEntryId], references: [id], onDelete: SetNull)
-  createdByUserId     String
-  createdBy           User                   @relation("CampaignSessionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  updatedByUserId     String
-  updatedBy           User                   @relation("CampaignSessionUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
-  createdAt           DateTime               @default(now())
-  updatedAt           DateTime               @updatedAt
-  scenes              SessionScene[]
-  references          SessionReference[]
-  encounterRoster     EncounterRosterEntry[] @relation("SessionEncounterRoster")
-  diceRolls           DiceRollLog[]     @relation("SessionDiceRolls")
-  activeCampaigns     Campaign[]        @relation("CampaignActiveSession")
+  id              String          @id @default(uuid())
+  campaignId      String
+  campaign        Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title           String
+  summary         String          @default("")
+  status          String          @default("planned")
+  scratchpad      String          @default("")
+  scheduledAt     DateTime?
+  createdByUserId String
+  createdBy       User            @relation("CampaignSessionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  updatedByUserId String
+  updatedBy       User            @relation("CampaignSessionUpdater", fields: [updatedByUserId], references: [id], onDelete: Restrict)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  sessionNumber   Int?
+  scenes          SessionScene[]
+  sections        SessionSection[]
+  references      SessionReference[]
+  encounters      Encounter[]
+  diceRolls       DiceRollLog[]   @relation("SessionDiceRolls")
+  activeCampaigns Campaign[]      @relation("CampaignActiveSession")
 
   @@index([campaignId])
   @@index([campaignId, status])
   @@index([createdByUserId])
   @@index([updatedByUserId])
-  @@index([activeRosterEntryId])
   @@map("campaign_session")
 }
 
@@ -328,13 +327,14 @@ model SessionScene {
   summary    String             @default("")
   gmNotes    String             @default("")
   boxedText  String             @default("")
-  sceneType  String             @default("freeform")
   status     String             @default("planned")
   sortOrder  Int                @default(0)
   isActive   Boolean            @default(false)
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
   references SessionReference[]
+  sections   SceneSection[]
+  encounter  Encounter?
 
   @@index([sessionId, sortOrder])
   @@index([sessionId, isActive])
@@ -360,26 +360,62 @@ model SessionReference {
   @@map("session_reference")
 }
 
-model EncounterRosterEntry {
-  id                String            @id @default(uuid())
-  sessionId         String
-  session           CampaignSession   @relation("SessionEncounterRoster", fields: [sessionId], references: [id], onDelete: Cascade)
-  entityId          String?
-  entity            Entity?           @relation(fields: [entityId], references: [id], onDelete: SetNull)
-  label             String
-  initiative        Int?
-  sortOrder         Int               @default(0)
-  notes             String            @default("")
-  isDefeated        Boolean           @default(false)
-  isHidden          Boolean           @default(false)
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  activeForSessions CampaignSession[] @relation("SessionActiveRosterEntry")
+model Encounter {
+  id                String               @id @default(uuid())
+  campaignId        String
+  campaign          Campaign             @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title             String
+  summary           String               @default("")
+  prepNotes         String               @default("")
+  isTemplate        Boolean              @default(false)
+  sourceTemplateId  String?
+  sourceTemplate    Encounter?           @relation("EncounterClones", fields: [sourceTemplateId], references: [id], onDelete: SetNull)
+  clones            Encounter[]          @relation("EncounterClones")
+  sessionId         String?
+  session           CampaignSession?     @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  sceneId           String?              @unique
+  scene             SessionScene?        @relation(fields: [sceneId], references: [id], onDelete: SetNull)
+  currentRound      Int                  @default(0)
+  activeCombatantId String?
+  activeCombatant   EncounterCombatant?  @relation("EncounterActiveCombatant", fields: [activeCombatantId], references: [id], onDelete: SetNull)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  combatants        EncounterCombatant[] @relation("EncounterCombatants")
 
-  @@index([sessionId, sortOrder])
-  @@index([sessionId, initiative])
+  @@index([campaignId, isTemplate])
+  @@index([campaignId, updatedAt])
+  @@index([sessionId])
+  @@index([activeCombatantId])
+  @@map("encounter")
+}
+
+model EncounterCombatant {
+  id                  String      @id @default(uuid())
+  encounterId         String
+  encounter           Encounter   @relation("EncounterCombatants", fields: [encounterId], references: [id], onDelete: Cascade)
+  entityId            String?
+  entity              Entity?     @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  label               String
+  initiative          Int?
+  sortOrder           Int         @default(0)
+  notes               String      @default("")
+  isDefeated          Boolean     @default(false)
+  isHidden            Boolean     @default(false)
+  hp                  Int?
+  maxHp               Int?
+  armorClass          Int?
+  initiativeModifier  Int?
+  conditions          String      @default("")
+  isDead              Boolean     @default(false)
+  faction             String      @default("hostile")
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  activeForEncounters Encounter[] @relation("EncounterActiveCombatant")
+
+  @@index([encounterId, sortOrder])
+  @@index([encounterId, initiative])
   @@index([entityId])
-  @@map("encounter_roster_entry")
+  @@map("encounter_combatant")
 }
 
 model DiceRollLog {
@@ -400,4 +436,38 @@ model DiceRollLog {
   @@index([sessionId, createdAt])
   @@index([rolledByUserId])
   @@map("dice_roll_log")
+}
+
+model SessionSection {
+  id        String          @id @default(uuid())
+  sessionId String
+  session   CampaignSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  key       String
+  title     String          @default("")
+  content   String          @default("")
+  sortOrder Int             @default(0)
+  isDefault Boolean         @default(false)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([sessionId, key])
+  @@index([sessionId, sortOrder])
+  @@map("session_section")
+}
+
+model SceneSection {
+  id        String       @id @default(uuid())
+  sceneId   String
+  scene     SessionScene @relation(fields: [sceneId], references: [id], onDelete: Cascade)
+  key       String
+  title     String       @default("")
+  content   String       @default("")
+  sortOrder Int          @default(0)
+  isDefault Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([sceneId, key])
+  @@index([sceneId, sortOrder])
+  @@map("scene_section")
 }

@@ -7,7 +7,7 @@ import {
   createCampaignSessionInputSchema,
   createCampaignInputSchema,
   createDiceRollLogInputSchema,
-  createEncounterRosterEntryInputSchema,
+  createEncounterInputSchema,
   createSessionSceneInputSchema,
   createCustomEntityTypeInputSchema,
   createEntityInputSchema,
@@ -20,32 +20,56 @@ import {
   readEntityReferenceTarget,
   parseWikiLinks,
   addSessionReferenceInputSchema,
+  addEncounterCombatantInputSchema,
   advanceEncounterTurnInputSchema,
-  removeEncounterRosterEntryInputSchema,
+  applyEncounterCombatantHpDeltaInputSchema,
+  cloneEncounterFromTemplateInputSchema,
+  deleteEncounterInputSchema,
+  removeEncounterCombatantInputSchema,
   removeSessionReferenceInputSchema,
+  rollEncounterCombatantInitiativeInputSchema,
+  rollEncounterInitiativeInputSchema,
+  saveEncounterAsTemplateInputSchema,
   setActiveCampaignSessionInputSchema,
-  setActiveEncounterRosterEntryInputSchema,
+  setActiveEncounterCombatantInputSchema,
   setActiveSessionSceneInputSchema,
   slugifyEntityTypeName,
+  quickCreateEncounterCombatantInputSchema,
+  toggleEncounterCombatantConditionInputSchema,
   updateCustomEntityTypeInputSchema,
   updateCampaignSessionInputSchema,
-  updateCampaignSessionRoundInputSchema,
-  updateEncounterRosterEntryInputSchema,
+  updateEncounterCombatantInputSchema,
+  updateEncounterInputSchema,
+  updateEncounterRoundInputSchema,
   updateEntityInputSchema,
   updateSessionSceneInputSchema,
   updateSessionScratchpadInputSchema,
   type AddSessionReferenceInput,
+  type AddEncounterCombatantInput,
+  type ApplyEncounterCombatantHpDeltaInput,
+  type CloneEncounterFromTemplateInput,
+  type CreateEncounterInput,
   type CreateCampaignSessionInput,
   type CreateDiceRollLogInput,
-  type CreateEncounterRosterEntryInput,
   type CreateEntityInput,
   type EntityFieldDefinition,
   type EntityFieldControlType,
   type EntityFieldGroupKey,
   type EntityTypeKey,
-  type SessionSceneType,
-  type UpdateEncounterRosterEntryInput,
+  type QuickCreateEncounterCombatantInput,
+  type RemoveEncounterCombatantInput,
+  type SetActiveEncounterCombatantInput,
+  type UpdateEncounterCombatantInput,
+  type UpdateEncounterInput,
+  type UpdateEncounterRoundInput,
   type UpdateEntityInput,
+  defaultSessionSections,
+  createSessionSectionInputSchema,
+  updateSessionSectionInputSchema,
+  deleteSessionSectionInputSchema,
+  createSceneSectionInputSchema,
+  updateSceneSectionInputSchema,
+  deleteSceneSectionInputSchema,
 } from "@realmory/domain";
 
 import { PrismaClient, type MembershipRole, type Prisma } from "./generated/prisma/client";
@@ -159,37 +183,62 @@ export type UpdateEntityFieldForUserInput = {
 
 export type CampaignSessionSummary = {
   activeSceneId: string | null;
-  activeRosterEntryId: string | null;
   campaignId: string;
   createdAt: Date;
-  currentRound: number;
   diceRollCount: number;
-  encounterRosterCount: number;
+  encounterCount: number;
   id: string;
   sceneCount: number;
   scheduledAt: Date | null;
+  sessionNumber: number | null;
   status: string;
   summary: string;
   title: string;
   updatedAt: Date;
 };
 
+export type SessionSectionSummary = {
+  content: string;
+  id: string;
+  isDefault: boolean;
+  key: string;
+  sortOrder: number;
+  title: string;
+};
+
+export type SceneSectionSummary = {
+  content: string;
+  id: string;
+  isDefault: boolean;
+  key: string;
+  sortOrder: number;
+  title: string;
+};
+
 export type CampaignSessionDetail = CampaignSessionSummary & {
   diceRolls: DiceRollSummary[];
-  encounterRoster: EncounterRosterEntrySummary[];
+  encounters: EncounterSummary[];
   references: SessionReferenceSummary[];
   scenes: SessionSceneSummary[];
   scratchpad: string;
+  sections: SessionSectionSummary[];
 };
 
 export type SessionSceneSummary = {
   boxedText: string;
   createdAt: Date;
+  encounter: {
+    combatantCount: number;
+    currentRound: number;
+    id: string;
+    isTemplate: boolean;
+    title: string;
+  } | null;
   gmNotes: string;
   id: string;
   isActive: boolean;
   references: SessionReferenceSummary[];
-  sceneType: SessionSceneType;
+  sections: SceneSectionSummary[];
   sessionId: string;
   sortOrder: number;
   status: string;
@@ -208,19 +257,47 @@ export type SessionReferenceSummary = {
   updatedAt: Date;
 };
 
-export type EncounterRosterEntrySummary = {
+export type EncounterSummary = {
+  campaignId: string;
+  combatantCount: number;
   createdAt: Date;
+  currentRound: number;
+  id: string;
+  isTemplate: boolean;
+  sceneId: string | null;
+  sessionId: string | null;
+  sourceTemplateId: string | null;
+  summary: string;
+  title: string;
+  updatedAt: Date;
+};
+
+export type EncounterCombatantSummary = {
+  armorClass: number | null;
+  conditions: string;
+  createdAt: Date;
+  encounterId: string;
   entity: EntitySummary | null;
   entityId: string | null;
+  faction: string;
+  hp: number | null;
   id: string;
   initiative: number | null;
+  initiativeModifier: number | null;
+  isDead: boolean;
   isDefeated: boolean;
   isHidden: boolean;
   label: string;
+  maxHp: number | null;
   notes: string;
-  sessionId: string;
   sortOrder: number;
   updatedAt: Date;
+};
+
+export type EncounterDetail = EncounterSummary & {
+  activeCombatantId: string | null;
+  combatants: EncounterCombatantSummary[];
+  prepNotes: string;
 };
 
 export type DiceRollSummary = {
@@ -237,7 +314,6 @@ export type DiceRollSummary = {
 export type SessionContextSummary = {
   activeScene: {
     id: string;
-    sceneType: SessionSceneType;
     status: string;
     title: string;
   } | null;
@@ -245,7 +321,6 @@ export type SessionContextSummary = {
   title: string;
   status: string;
   scratchpad: string;
-  currentRound: number;
   scheduledAt: Date | null;
   references: SessionReferenceSummary[];
 };
@@ -258,7 +333,6 @@ export type CreateSessionSceneForUserInput = {
   boxedText?: string;
   campaignId: string;
   gmNotes?: string;
-  sceneType?: string;
   sessionId: string;
   status?: string;
   summary?: string;
@@ -275,11 +349,31 @@ export type AddSessionReferenceForUserInput = AddSessionReferenceInput & {
   userId: string;
 };
 
-export type CreateEncounterRosterEntryForUserInput = CreateEncounterRosterEntryInput & {
+export type CreateEncounterForUserInput = CreateEncounterInput & {
   userId: string;
 };
 
-export type UpdateEncounterRosterEntryForUserInput = UpdateEncounterRosterEntryInput & {
+export type UpdateEncounterForUserInput = UpdateEncounterInput & {
+  userId: string;
+};
+
+export type CloneEncounterFromTemplateForUserInput = CloneEncounterFromTemplateInput & {
+  userId: string;
+};
+
+export type AddEncounterCombatantForUserInput = AddEncounterCombatantInput & {
+  userId: string;
+};
+
+export type QuickCreateEncounterCombatantForUserInput = QuickCreateEncounterCombatantInput & {
+  userId: string;
+};
+
+export type UpdateEncounterCombatantForUserInput = UpdateEncounterCombatantInput & {
+  userId: string;
+};
+
+export type ApplyEncounterCombatantHpDeltaForUserInput = ApplyEncounterCombatantHpDeltaInput & {
   userId: string;
 };
 
@@ -525,6 +619,7 @@ export async function createCampaignSessionForUser(
         campaignId: parsed.campaignId,
         createdByUserId: input.userId,
         scheduledAt: parsed.scheduledAt ?? null,
+        sessionNumber: parsed.sessionNumber ?? null,
         summary: parsed.summary,
         title: parsed.title,
         updatedByUserId: input.userId,
@@ -542,6 +637,16 @@ export async function createCampaignSessionForUser(
         status: "active",
         title: "Opening scene",
       },
+    });
+
+    await tx.sessionSection.createMany({
+      data: defaultSessionSections.map((section, index) => ({
+        isDefault: true,
+        key: section.key,
+        sessionId: session.id,
+        sortOrder: index,
+        title: section.title,
+      })),
     });
 
     return session;
@@ -685,7 +790,6 @@ export async function createSessionSceneForUser(
         boxedText: parsed.boxedText,
         gmNotes: parsed.gmNotes,
         isActive: shouldActivate,
-        sceneType: parsed.sceneType,
         sessionId: parsed.sessionId,
         sortOrder: (maxOrder._max.sortOrder ?? -1) + 1,
         status: shouldActivate ? "active" : parsed.status,
@@ -741,7 +845,6 @@ export async function updateSessionSceneForUser(
         boxedText: parsed.boxedText,
         gmNotes: parsed.gmNotes,
         isActive: shouldActivate,
-        sceneType: parsed.sceneType,
         status: shouldActivate ? "active" : parsed.status,
         summary: parsed.summary,
         title: parsed.title,
@@ -920,65 +1023,208 @@ export async function removeSessionReferenceForUser(
   return deleted.count > 0;
 }
 
-export async function createEncounterRosterEntryForUser(
-  input: CreateEncounterRosterEntryForUserInput,
+export async function listEncountersForUser(
+  input: {
+    campaignId: string;
+    isTemplate?: boolean;
+    userId: string;
+  },
   prisma = getPrismaClient(),
 ) {
-  const parsed = createEncounterRosterEntryInputSchema.parse(input);
   await requireCampaignPrepPermission(input, prisma);
 
-  const created = await prisma.$transaction(async (tx) => {
-    const session = await requireSessionForCampaign(parsed, tx);
-    const entity = await tx.entity.findFirst({
-      select: {
-        fields: {
+  const encounters = await prisma.encounter.findMany({
+    orderBy: [
+      {
+        updatedAt: "desc",
+      },
+      {
+        title: "asc",
+      },
+    ],
+    select: encounterSummarySelect,
+    where: {
+      campaignId: input.campaignId,
+      ...(input.isTemplate !== undefined ? { isTemplate: input.isTemplate } : {}),
+    },
+  });
+
+  return encounters.map(mapEncounterSummary);
+}
+
+export async function createEncounterForUser(
+  input: CreateEncounterForUserInput,
+  prisma = getPrismaClient(),
+) {
+  const parsed = createEncounterInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const encounter = await prisma.encounter.create({
+    data: {
+      campaignId: parsed.campaignId,
+      isTemplate: parsed.isTemplate,
+      prepNotes: parsed.prepNotes,
+      sceneId: parsed.sceneId ?? null,
+      sessionId: parsed.sessionId ?? null,
+      summary: parsed.summary,
+      title: parsed.title,
+    },
+    select: encounterDetailSelect,
+  });
+
+  return mapEncounterDetail(encounter);
+}
+
+export async function updateEncounterForUser(
+  input: UpdateEncounterForUserInput,
+  prisma = getPrismaClient(),
+) {
+  const parsed = updateEncounterInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const updated = await prisma.encounter.updateMany({
+    data: {
+      prepNotes: parsed.prepNotes,
+      summary: parsed.summary,
+      title: parsed.title,
+    },
+    where: {
+      campaignId: parsed.campaignId,
+      id: parsed.encounterId,
+    },
+  });
+
+  if (updated.count === 0) {
+    return null;
+  }
+
+  return getEncounterForUser(
+    {
+      campaignId: parsed.campaignId,
+      encounterId: parsed.encounterId,
+      userId: input.userId,
+    },
+    prisma,
+  );
+}
+
+export async function deleteEncounterForUser(
+  input: {
+    campaignId: string;
+    encounterId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = deleteEncounterInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const deleted = await prisma.encounter.deleteMany({
+    where: {
+      campaignId: parsed.campaignId,
+      id: parsed.encounterId,
+    },
+  });
+
+  return deleted.count > 0;
+}
+
+export async function getEncounterForUser(
+  input: {
+    campaignId: string;
+    encounterId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  await requireCampaignPrepPermission(input, prisma);
+
+  const encounter = await prisma.encounter.findFirst({
+    select: encounterDetailSelect,
+    where: {
+      campaignId: input.campaignId,
+      id: input.encounterId,
+    },
+  });
+
+  return encounter ? mapEncounterDetail(encounter) : null;
+}
+
+export async function addEncounterCombatantForUser(
+  input: AddEncounterCombatantForUserInput,
+  prisma = getPrismaClient(),
+) {
+  const parsed = addEncounterCombatantInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  await prisma.$transaction(async (tx) => {
+    const encounter = await requireEncounterForCampaign(parsed, tx);
+
+    const entity = parsed.entityId
+      ? await tx.entity.findFirst({
           select: {
-            key: true,
-            value: true,
+            fields: {
+              select: {
+                key: true,
+                value: true,
+              },
+            },
+            id: true,
+            title: true,
           },
           where: {
-            key: "combatReady",
+            archivedAt: null,
+            campaignId: parsed.campaignId,
+            id: parsed.entityId,
           },
-        },
-        title: true,
-        type: {
-          select: {
-            key: true,
-          },
-        },
-      },
-      where: {
-        archivedAt: null,
-        campaignId: parsed.campaignId,
-        id: parsed.entityId,
-      },
-    });
+        })
+      : null;
 
-    if (!entity) {
-      throw new Error("Roster entity not found.");
+    if (parsed.entityId && !entity) {
+      throw new Error("Combatant entity not found.");
     }
 
-    if (!isCombatReadyCharacter(entity)) {
-      throw new Error("Only combat-ready characters can be linked to an encounter roster.");
+    if (entity && parsed.makeCombatReady) {
+      await ensureEntityCombatReady(
+        {
+          armorClass: parsed.armorClass,
+          entityId: entity.id,
+          hp: parsed.hp,
+          initiativeModifier: parsed.initiativeModifier,
+          maxHp: parsed.maxHp,
+        },
+        tx,
+      );
     }
 
-    const maxOrder = await tx.encounterRosterEntry.aggregate({
+    const defaults = entity
+      ? readCombatDefaultsFromFields(entity.fields)
+      : { armorClass: null, hp: null, initiativeModifier: null, maxHp: null };
+    const label = parsed.label || entity?.title || "Combatant";
+
+    const maxOrder = await tx.encounterCombatant.aggregate({
       _max: {
         sortOrder: true,
       },
       where: {
-        sessionId: parsed.sessionId,
+        encounterId: parsed.encounterId,
       },
     });
 
-    const entry = await tx.encounterRosterEntry.create({
+    const created = await tx.encounterCombatant.create({
       data: {
-        entityId: parsed.entityId,
+        armorClass: parsed.armorClass ?? defaults.armorClass ?? null,
+        conditions: parsed.conditions,
+        encounterId: parsed.encounterId,
+        entityId: entity?.id ?? null,
+        faction: parsed.faction,
+        hp: parsed.hp ?? defaults.hp ?? null,
         initiative: parsed.initiative ?? null,
+        initiativeModifier: parsed.initiativeModifier ?? defaults.initiativeModifier ?? null,
         isHidden: parsed.isHidden,
-        label: parsed.label || entity.title,
+        label,
+        maxHp: parsed.maxHp ?? defaults.maxHp ?? null,
         notes: parsed.notes,
-        sessionId: parsed.sessionId,
         sortOrder: (maxOrder._max.sortOrder ?? -1) + 1,
       },
       select: {
@@ -986,143 +1232,262 @@ export async function createEncounterRosterEntryForUser(
       },
     });
 
-    if (!session.activeRosterEntryId) {
-      await tx.campaignSession.update({
+    if (!encounter.activeCombatantId) {
+      await tx.encounter.update({
         data: {
-          activeRosterEntryId: entry.id,
-          updatedByUserId: input.userId,
+          activeCombatantId: created.id,
         },
         where: {
-          id: parsed.sessionId,
+          id: parsed.encounterId,
         },
       });
-    } else {
-      await touchCampaignSession(parsed.sessionId, input.userId, tx);
     }
 
-    return entry;
+    await touchEncounter(parsed.encounterId, tx);
   });
 
-  return getCampaignSessionForUser(
+  return getEncounterForUser(
     {
       campaignId: parsed.campaignId,
-      sessionId: parsed.sessionId,
+      encounterId: parsed.encounterId,
       userId: input.userId,
     },
     prisma,
-  ).then((session) => session?.encounterRoster.find((entry) => entry.id === created.id) ?? null);
+  );
 }
 
-export async function updateEncounterRosterEntryForUser(
-  input: UpdateEncounterRosterEntryForUserInput,
+export async function quickCreateEncounterCombatantForUser(
+  input: QuickCreateEncounterCombatantForUserInput,
   prisma = getPrismaClient(),
 ) {
-  const parsed = updateEncounterRosterEntryInputSchema.parse(input);
+  const parsed = quickCreateEncounterCombatantInputSchema.parse(input);
   await requireCampaignPrepPermission(input, prisma);
 
-  const updated = await prisma.encounterRosterEntry.updateMany({
+  const hp = parsed.hp ?? parsed.maxHp ?? null;
+  const fields = [
+    { key: "role", value: parsed.role },
+    { key: "combatReady", value: "true" },
+    ...(hp != null ? [{ key: "currentHp", value: String(hp) }] : []),
+    ...(parsed.maxHp != null ? [{ key: "maxHp", value: String(parsed.maxHp) }] : []),
+    ...(parsed.armorClass != null ? [{ key: "armorClass", value: String(parsed.armorClass) }] : []),
+    ...(parsed.initiativeModifier != null
+      ? [{ key: "initiativeModifier", value: String(parsed.initiativeModifier) }]
+      : []),
+    ...(parsed.notes ? [{ key: "tactics", value: parsed.notes }] : []),
+    { key: "prepStatus", value: "needs-prep" },
+  ];
+
+  const entity = await createEntityForUser(
+    {
+      campaignId: parsed.campaignId,
+      fields,
+      summary: "Draft combatant created from an encounter.",
+      tags: ["draft", "combat"],
+      title: parsed.title,
+      typeKey: "character",
+      userId: input.userId,
+    },
+    prisma,
+  );
+
+  if (!entity) {
+    throw new Error("Draft combatant could not be created.");
+  }
+
+  return addEncounterCombatantForUser(
+    {
+      armorClass: parsed.armorClass,
+      campaignId: parsed.campaignId,
+      encounterId: parsed.encounterId,
+      entityId: entity.id,
+      faction: parsed.faction,
+      hp,
+      initiative: parsed.initiative,
+      initiativeModifier: parsed.initiativeModifier,
+      label: parsed.title,
+      maxHp: parsed.maxHp,
+      notes: parsed.notes,
+      userId: input.userId,
+    },
+    prisma,
+  );
+}
+
+export async function updateEncounterCombatantForUser(
+  input: UpdateEncounterCombatantForUserInput,
+  prisma = getPrismaClient(),
+) {
+  const parsed = updateEncounterCombatantInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const updated = await prisma.encounterCombatant.updateMany({
     data: {
+      armorClass: parsed.armorClass ?? null,
+      conditions: parsed.conditions,
+      faction: parsed.faction,
+      hp: parsed.hp ?? null,
       initiative: parsed.initiative ?? null,
+      initiativeModifier: parsed.initiativeModifier ?? null,
+      isDead: parsed.isDead,
       isDefeated: parsed.isDefeated,
       isHidden: parsed.isHidden,
       label: parsed.label,
+      maxHp: parsed.maxHp ?? null,
       notes: parsed.notes,
     },
     where: {
-      id: parsed.rosterEntryId,
-      sessionId: parsed.sessionId,
-      session: {
+      id: parsed.combatantId,
+      encounterId: parsed.encounterId,
+      encounter: {
         campaignId: parsed.campaignId,
       },
     },
   });
 
   if (updated.count > 0) {
-    await touchCampaignSession(parsed.sessionId, input.userId, prisma);
+    await touchEncounter(parsed.encounterId, prisma);
   }
 
   return updated.count > 0;
 }
 
-export async function removeEncounterRosterEntryForUser(
-  input: {
-    campaignId: string;
-    rosterEntryId: string;
-    sessionId: string;
-    userId: string;
-  },
+export async function applyEncounterCombatantHpDeltaForUser(
+  input: ApplyEncounterCombatantHpDeltaForUserInput,
   prisma = getPrismaClient(),
 ) {
-  const parsed = removeEncounterRosterEntryInputSchema.parse(input);
+  const parsed = applyEncounterCombatantHpDeltaInputSchema.parse(input);
   await requireCampaignPrepPermission(input, prisma);
 
-  return prisma.$transaction(async (tx) => {
-    await requireSessionForCampaign(parsed, tx);
+  const updated = await prisma.$transaction(async (tx) => {
+    const combatant = await tx.encounterCombatant.findFirst({
+      select: {
+        hp: true,
+        id: true,
+        maxHp: true,
+      },
+      where: {
+        id: parsed.combatantId,
+        encounterId: parsed.encounterId,
+        encounter: {
+          campaignId: parsed.campaignId,
+        },
+      },
+    });
 
-    await tx.campaignSession.updateMany({
+    if (!combatant) {
+      return false;
+    }
+
+    const currentHp = combatant.hp ?? combatant.maxHp ?? 0;
+    const upperBound = combatant.maxHp ?? 9999;
+    const hp = Math.max(0, Math.min(upperBound, currentHp + parsed.delta));
+
+    await tx.encounterCombatant.update({
       data: {
-        activeRosterEntryId: null,
+        hp,
       },
       where: {
-        activeRosterEntryId: parsed.rosterEntryId,
-        id: parsed.sessionId,
+        id: combatant.id,
       },
     });
+    await touchEncounter(parsed.encounterId, tx);
 
-    const deleted = await tx.encounterRosterEntry.deleteMany({
-      where: {
-        id: parsed.rosterEntryId,
-        sessionId: parsed.sessionId,
-      },
-    });
-
-    await touchCampaignSession(parsed.sessionId, input.userId, tx);
-
-    return deleted.count > 0;
+    return true;
   });
+
+  return updated;
 }
 
-export async function setActiveEncounterRosterEntryForUser(
-  input: {
-    campaignId: string;
-    rosterEntryId: string | null;
-    sessionId: string;
+export async function removeEncounterCombatantForUser(
+  input: RemoveEncounterCombatantInput & {
     userId: string;
   },
   prisma = getPrismaClient(),
 ) {
-  const parsed = setActiveEncounterRosterEntryInputSchema.parse(input);
+  const parsed = removeEncounterCombatantInputSchema.parse(input);
   await requireCampaignPrepPermission(input, prisma);
 
   return prisma.$transaction(async (tx) => {
-    await requireSessionForCampaign(parsed, tx);
+    const encounter = await requireEncounterWithActiveCombatant(parsed, tx);
+    const deleted = await tx.encounterCombatant.deleteMany({
+      where: {
+        id: parsed.combatantId,
+        encounterId: parsed.encounterId,
+      },
+    });
 
-    if (parsed.rosterEntryId) {
-      const entry = await tx.encounterRosterEntry.findFirst({
+    if (deleted.count === 0) {
+      return false;
+    }
+
+    if (encounter.activeCombatantId === parsed.combatantId) {
+      const next = await tx.encounterCombatant.findFirst({
+        orderBy: {
+          sortOrder: "asc",
+        },
         select: {
           id: true,
         },
         where: {
-          id: parsed.rosterEntryId,
-          sessionId: parsed.sessionId,
+          isDead: false,
+          isDefeated: false,
+          encounterId: parsed.encounterId,
         },
       });
 
-      if (!entry) {
+      await tx.encounter.update({
+        data: {
+          activeCombatantId: next?.id ?? null,
+        },
+        where: {
+          id: parsed.encounterId,
+        },
+      });
+    }
+
+    await touchEncounter(parsed.encounterId, tx);
+    return true;
+  });
+}
+
+export async function setActiveEncounterCombatantForUser(
+  input: SetActiveEncounterCombatantInput & {
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = setActiveEncounterCombatantInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  return prisma.$transaction(async (tx) => {
+    await requireEncounterForCampaign(parsed, tx);
+
+    if (parsed.combatantId) {
+      const combatant = await tx.encounterCombatant.findFirst({
+        select: {
+          id: true,
+        },
+        where: {
+          id: parsed.combatantId,
+          encounterId: parsed.encounterId,
+        },
+      });
+
+      if (!combatant) {
         return false;
       }
     }
 
-    await tx.campaignSession.update({
+    await tx.encounter.update({
       data: {
-        activeRosterEntryId: parsed.rosterEntryId,
-        updatedByUserId: input.userId,
+        activeCombatantId: parsed.combatantId,
       },
       where: {
-        id: parsed.sessionId,
+        id: parsed.encounterId,
       },
     });
 
+    await touchEncounter(parsed.encounterId, tx);
     return true;
   });
 }
@@ -1131,7 +1496,7 @@ export async function advanceEncounterTurnForUser(
   input: {
     campaignId: string;
     direction?: "next" | "previous" | undefined;
-    sessionId: string;
+    encounterId: string;
     userId: string;
   },
   prisma = getPrismaClient(),
@@ -1140,16 +1505,17 @@ export async function advanceEncounterTurnForUser(
   await requireCampaignPrepPermission(input, prisma);
 
   return prisma.$transaction(async (tx) => {
-    const session = await requireSessionForCampaign(parsed, tx);
-    const entries = await tx.encounterRosterEntry.findMany({
+    const encounter = await requireEncounterWithActiveCombatant(parsed, tx);
+    const entries = await tx.encounterCombatant.findMany({
       select: {
         id: true,
         initiative: true,
         sortOrder: true,
       },
       where: {
+        isDead: false,
         isDefeated: false,
-        sessionId: parsed.sessionId,
+        encounterId: parsed.encounterId,
       },
     });
     const ordered = entries.toSorted(compareEncounterOrder);
@@ -1159,12 +1525,12 @@ export async function advanceEncounterTurnForUser(
     }
 
     const currentIndex = Math.max(
-      ordered.findIndex((entry) => entry.id === session.activeRosterEntryId),
+      ordered.findIndex((entry) => entry.id === encounter.activeCombatantId),
       0,
     );
     const step = parsed.direction === "previous" ? -1 : 1;
     let nextIndex = currentIndex + step;
-    let currentRound = session.currentRound;
+    let currentRound = encounter.currentRound;
 
     if (nextIndex >= ordered.length) {
       nextIndex = 0;
@@ -1176,58 +1542,664 @@ export async function advanceEncounterTurnForUser(
       currentRound = Math.max(1, currentRound - 1);
     }
 
-    await tx.campaignSession.update({
+    await tx.encounter.update({
       data: {
-        activeRosterEntryId: ordered[nextIndex]?.id ?? null,
+        activeCombatantId: ordered[nextIndex]?.id ?? null,
         currentRound,
-        updatedByUserId: input.userId,
       },
       where: {
-        id: parsed.sessionId,
+        id: parsed.encounterId,
       },
     });
 
+    await touchEncounter(parsed.encounterId, tx);
     return true;
   });
 }
 
-export async function updateCampaignSessionRoundForUser(
+export async function updateEncounterRoundForUser(
+  input: UpdateEncounterRoundInput & {
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = updateEncounterRoundInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const encounter = await requireEncounterWithActiveCombatant(parsed, prisma);
+
+  await prisma.encounter.update({
+    data: {
+      currentRound: Math.max(1, encounter.currentRound + parsed.delta),
+    },
+    where: {
+      id: parsed.encounterId,
+    },
+  });
+
+  await touchEncounter(parsed.encounterId, prisma);
+  return true;
+}
+
+export async function rollEncounterInitiativeForUser(
   input: {
     campaignId: string;
-    delta: number;
+    encounterId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = rollEncounterInitiativeInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  return prisma.$transaction(async (tx) => {
+    await requireEncounterForCampaign(parsed, tx);
+    const combatants = await tx.encounterCombatant.findMany({
+      select: {
+        entity: {
+          select: {
+            fields: {
+              select: {
+                key: true,
+                value: true,
+              },
+            },
+          },
+        },
+        id: true,
+        initiativeModifier: true,
+        sortOrder: true,
+      },
+      where: {
+        encounterId: parsed.encounterId,
+      },
+    });
+
+    const rolled: Array<{ id: string; initiative: number; sortOrder: number }> = [];
+
+    for (const combatant of combatants) {
+      const initiative = rollD20() + readInitiativeModifier(combatant);
+      rolled.push({ id: combatant.id, initiative, sortOrder: combatant.sortOrder });
+      await tx.encounterCombatant.update({
+        data: {
+          initiative,
+        },
+        where: {
+          id: combatant.id,
+        },
+      });
+    }
+
+    const first = rolled.toSorted(compareEncounterOrder)[0] ?? null;
+
+    await tx.encounter.update({
+      data: {
+        activeCombatantId: first?.id ?? null,
+      },
+      where: {
+        id: parsed.encounterId,
+      },
+    });
+
+    await touchEncounter(parsed.encounterId, tx);
+    return true;
+  });
+}
+
+export async function rollEncounterCombatantInitiativeForUser(
+  input: {
+    campaignId: string;
+    combatantId: string;
+    encounterId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = rollEncounterCombatantInitiativeInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const combatant = await prisma.encounterCombatant.findFirst({
+    select: {
+      entity: {
+        select: {
+          fields: {
+            select: {
+              key: true,
+              value: true,
+            },
+          },
+        },
+      },
+      id: true,
+      initiativeModifier: true,
+    },
+    where: {
+      id: parsed.combatantId,
+      encounterId: parsed.encounterId,
+      encounter: {
+        campaignId: parsed.campaignId,
+      },
+    },
+  });
+
+  if (!combatant) {
+    return false;
+  }
+
+  await prisma.encounterCombatant.update({
+    data: {
+      initiative: rollD20() + readInitiativeModifier(combatant),
+    },
+    where: {
+      id: parsed.combatantId,
+    },
+  });
+
+  await touchEncounter(parsed.encounterId, prisma);
+  return true;
+}
+
+export async function toggleEncounterCombatantConditionForUser(
+  input: {
+    campaignId: string;
+    combatantId: string;
+    condition: string;
+    encounterId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = toggleEncounterCombatantConditionInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const combatant = await prisma.encounterCombatant.findFirst({
+    select: {
+      conditions: true,
+      id: true,
+    },
+    where: {
+      id: parsed.combatantId,
+      encounterId: parsed.encounterId,
+      encounter: {
+        campaignId: parsed.campaignId,
+      },
+    },
+  });
+
+  if (!combatant) {
+    return false;
+  }
+
+  const current = readConditionList(combatant.conditions);
+  const hasCondition = current.includes(parsed.condition);
+  const next = hasCondition
+    ? current.filter((condition) => condition !== parsed.condition)
+    : [...current, parsed.condition];
+
+  await prisma.encounterCombatant.update({
+    data: {
+      conditions: next.join(","),
+    },
+    where: {
+      id: parsed.combatantId,
+    },
+  });
+  await touchEncounter(parsed.encounterId, prisma);
+
+  return true;
+}
+
+export async function saveEncounterAsTemplateForUser(
+  input: {
+    campaignId: string;
+    encounterId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = saveEncounterAsTemplateInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  return prisma.$transaction(async (tx) => {
+    await requireEncounterForCampaign(parsed, tx);
+
+    const encounter = await tx.encounter.findFirstOrThrow({
+      select: {
+        campaignId: true,
+        id: true,
+        prepNotes: true,
+        summary: true,
+        title: true,
+      },
+      where: {
+        campaignId: parsed.campaignId,
+        id: parsed.encounterId,
+      },
+    });
+
+    const combatants = await tx.encounterCombatant.findMany({
+      orderBy: {
+        sortOrder: "asc",
+      },
+      select: {
+        armorClass: true,
+        conditions: true,
+        entityId: true,
+        faction: true,
+        hp: true,
+        initiativeModifier: true,
+        isHidden: true,
+        label: true,
+        maxHp: true,
+        notes: true,
+        sortOrder: true,
+      },
+      where: {
+        encounterId: parsed.encounterId,
+      },
+    });
+
+    const template = await tx.encounter.create({
+      data: {
+        campaignId: encounter.campaignId,
+        isTemplate: true,
+        prepNotes: encounter.prepNotes,
+        sourceTemplateId: encounter.id,
+        summary: encounter.summary,
+        title: `${encounter.title} (template)`,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (combatants.length > 0) {
+      await tx.encounterCombatant.createMany({
+        data: combatants.map((combatant) => ({
+          armorClass: combatant.armorClass,
+          conditions: combatant.conditions,
+          encounterId: template.id,
+          entityId: combatant.entityId,
+          faction: combatant.faction,
+          hp: combatant.hp,
+          initiativeModifier: combatant.initiativeModifier,
+          isHidden: combatant.isHidden,
+          label: combatant.label,
+          maxHp: combatant.maxHp,
+          notes: combatant.notes,
+          sortOrder: combatant.sortOrder,
+        })),
+      });
+    }
+
+    return getEncounterForUser(
+      {
+        campaignId: parsed.campaignId,
+        encounterId: template.id,
+        userId: input.userId,
+      },
+      tx,
+    );
+  });
+}
+
+export async function cloneEncounterFromTemplateForUser(
+  input: CloneEncounterFromTemplateForUserInput,
+  prisma = getPrismaClient(),
+) {
+  const parsed = cloneEncounterFromTemplateInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  return prisma.$transaction(async (tx) => {
+    const template = await tx.encounter.findFirst({
+      select: {
+        campaignId: true,
+        id: true,
+        prepNotes: true,
+        summary: true,
+        title: true,
+      },
+      where: {
+        campaignId: parsed.campaignId,
+        id: parsed.templateEncounterId,
+      },
+    });
+
+    if (!template) {
+      throw new Error("Template encounter not found.");
+    }
+
+    const combatants = await tx.encounterCombatant.findMany({
+      orderBy: {
+        sortOrder: "asc",
+      },
+      select: {
+        armorClass: true,
+        conditions: true,
+        entityId: true,
+        faction: true,
+        hp: true,
+        initiativeModifier: true,
+        isHidden: true,
+        label: true,
+        maxHp: true,
+        notes: true,
+        sortOrder: true,
+      },
+      where: {
+        encounterId: parsed.templateEncounterId,
+      },
+    });
+
+    const created = await tx.encounter.create({
+      data: {
+        campaignId: template.campaignId,
+        isTemplate: false,
+        prepNotes: template.prepNotes,
+        sceneId: parsed.sceneId ?? null,
+        sessionId: parsed.sessionId ?? null,
+        sourceTemplateId: template.id,
+        summary: template.summary,
+        title: template.title,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    let firstCombatantId: string | null = null;
+
+    for (const combatant of combatants) {
+      const row = await tx.encounterCombatant.create({
+        data: {
+          armorClass: combatant.armorClass,
+          conditions: combatant.conditions,
+          encounterId: created.id,
+          entityId: combatant.entityId,
+          faction: combatant.faction,
+          hp: combatant.hp,
+          initiativeModifier: combatant.initiativeModifier,
+          isHidden: combatant.isHidden,
+          label: combatant.label,
+          maxHp: combatant.maxHp,
+          notes: combatant.notes,
+          sortOrder: combatant.sortOrder,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      firstCombatantId ??= row.id;
+    }
+
+    if (firstCombatantId) {
+      await tx.encounter.update({
+        data: {
+          activeCombatantId: firstCombatantId,
+        },
+        where: {
+          id: created.id,
+        },
+      });
+    }
+
+    return getEncounterForUser(
+      {
+        campaignId: parsed.campaignId,
+        encounterId: created.id,
+        userId: input.userId,
+      },
+      tx,
+    );
+  });
+}
+
+export async function searchEntitiesForCombatantForUser(
+  input: {
+    campaignId: string;
+    query?: string;
+    typeKey?: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  await requireCampaignPrepPermission(input, prisma);
+
+  const query = input.query?.trim();
+  const entities = await prisma.entity.findMany({
+    orderBy: [
+      { updatedAt: "desc" },
+      { title: "asc" },
+    ],
+    select: entitySummarySelect,
+    take: 25,
+    where: {
+      archivedAt: null,
+      campaignId: input.campaignId,
+      ...(input.typeKey
+        ? {
+            type: {
+              key: input.typeKey,
+            },
+          }
+        : {}),
+      ...(query
+        ? {
+            title: { contains: query, mode: "insensitive" },
+          }
+        : {}),
+    },
+  });
+
+  return entities.map(mapEntitySummary);
+}
+
+// --- Session Section CRUD ---
+
+export async function createSessionSectionForUser(
+  input: {
+    campaignId: string;
+    content?: string;
+    sessionId: string;
+    title: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = createSessionSectionInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  return prisma.$transaction(async (tx) => {
+    await requireSessionForCampaign(parsed, tx);
+
+    const maxOrder = await tx.sessionSection.aggregate({
+      _max: { sortOrder: true },
+      where: { sessionId: parsed.sessionId },
+    });
+
+    const key = `custom-${crypto.randomUUID()}`;
+
+    await tx.sessionSection.create({
+      data: {
+        content: parsed.content,
+        isDefault: false,
+        key,
+        sessionId: parsed.sessionId,
+        sortOrder: (maxOrder._max.sortOrder ?? -1) + 1,
+        title: parsed.title,
+      },
+    });
+
+    await touchCampaignSession(parsed.sessionId, input.userId, tx);
+    return true;
+  });
+}
+
+export async function updateSessionSectionForUser(
+  input: {
+    campaignId: string;
+    content: string;
+    sectionId: string;
+    sessionId: string;
+    title: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = updateSessionSectionInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const updated = await prisma.sessionSection.updateMany({
+    data: {
+      content: parsed.content,
+      title: parsed.title,
+    },
+    where: {
+      id: parsed.sectionId,
+      sessionId: parsed.sessionId,
+      session: { campaignId: parsed.campaignId },
+    },
+  });
+
+  if (updated.count > 0) {
+    await touchCampaignSession(parsed.sessionId, input.userId, prisma);
+  }
+
+  return updated.count > 0;
+}
+
+export async function deleteSessionSectionForUser(
+  input: {
+    campaignId: string;
+    sectionId: string;
     sessionId: string;
     userId: string;
   },
   prisma = getPrismaClient(),
 ) {
-  const parsed = updateCampaignSessionRoundInputSchema.parse(input);
+  const parsed = deleteSessionSectionInputSchema.parse(input);
   await requireCampaignPrepPermission(input, prisma);
 
-  const session = await prisma.campaignSession.findFirst({
-    select: {
-      currentRound: true,
-    },
+  const deleted = await prisma.sessionSection.deleteMany({
     where: {
-      campaignId: parsed.campaignId,
-      id: parsed.sessionId,
+      id: parsed.sectionId,
+      isDefault: false,
+      sessionId: parsed.sessionId,
+      session: { campaignId: parsed.campaignId },
     },
   });
 
-  if (!session) {
-    return false;
+  if (deleted.count > 0) {
+    await touchCampaignSession(parsed.sessionId, input.userId, prisma);
   }
 
-  await prisma.campaignSession.update({
+  return deleted.count > 0;
+}
+
+// --- Scene Section CRUD ---
+
+export async function createSceneSectionForUser(
+  input: {
+    campaignId: string;
+    content?: string;
+    sceneId: string;
+    sessionId: string;
+    title: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = createSceneSectionInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  return prisma.$transaction(async (tx) => {
+    await requireSessionForCampaign(parsed, tx);
+
+    const maxOrder = await tx.sceneSection.aggregate({
+      _max: { sortOrder: true },
+      where: { sceneId: parsed.sceneId },
+    });
+
+    const key = `custom-${crypto.randomUUID()}`;
+
+    await tx.sceneSection.create({
+      data: {
+        content: parsed.content,
+        isDefault: false,
+        key,
+        sceneId: parsed.sceneId,
+        sortOrder: (maxOrder._max.sortOrder ?? -1) + 1,
+        title: parsed.title,
+      },
+    });
+
+    await touchCampaignSession(parsed.sessionId, input.userId, tx);
+    return true;
+  });
+}
+
+export async function updateSceneSectionForUser(
+  input: {
+    campaignId: string;
+    content: string;
+    sceneId: string;
+    sectionId: string;
+    sessionId: string;
+    title: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = updateSceneSectionInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const updated = await prisma.sceneSection.updateMany({
     data: {
-      currentRound: Math.max(1, session.currentRound + parsed.delta),
-      updatedByUserId: input.userId,
+      content: parsed.content,
+      title: parsed.title,
     },
     where: {
-      id: parsed.sessionId,
+      id: parsed.sectionId,
+      sceneId: parsed.sceneId,
+      scene: { sessionId: parsed.sessionId, session: { campaignId: parsed.campaignId } },
     },
   });
 
-  return true;
+  if (updated.count > 0) {
+    await touchCampaignSession(parsed.sessionId, input.userId, prisma);
+  }
+
+  return updated.count > 0;
+}
+
+export async function deleteSceneSectionForUser(
+  input: {
+    campaignId: string;
+    sceneId: string;
+    sectionId: string;
+    sessionId: string;
+    userId: string;
+  },
+  prisma = getPrismaClient(),
+) {
+  const parsed = deleteSceneSectionInputSchema.parse(input);
+  await requireCampaignPrepPermission(input, prisma);
+
+  const deleted = await prisma.sceneSection.deleteMany({
+    where: {
+      id: parsed.sectionId,
+      isDefault: false,
+      sceneId: parsed.sceneId,
+      scene: { sessionId: parsed.sessionId, session: { campaignId: parsed.campaignId } },
+    },
+  });
+
+  if (deleted.count > 0) {
+    await touchCampaignSession(parsed.sessionId, input.userId, prisma);
+  }
+
+  return deleted.count > 0;
 }
 
 export async function createDiceRollLogForUser(
@@ -2323,6 +3295,24 @@ const sessionReferenceSelect = {
   updatedAt: true,
 } satisfies Prisma.SessionReferenceSelect;
 
+const sceneSectionSelect = {
+  content: true,
+  id: true,
+  isDefault: true,
+  key: true,
+  sortOrder: true,
+  title: true,
+} satisfies Prisma.SceneSectionSelect;
+
+const sessionSectionSelect = {
+  content: true,
+  id: true,
+  isDefault: true,
+  key: true,
+  sortOrder: true,
+  title: true,
+} satisfies Prisma.SessionSectionSelect;
+
 const sessionSceneSelect = {
   boxedText: true,
   createdAt: true,
@@ -2335,7 +3325,25 @@ const sessionSceneSelect = {
     },
     select: sessionReferenceSelect,
   },
-  sceneType: true,
+  sections: {
+    orderBy: {
+      sortOrder: "asc",
+    },
+    select: sceneSectionSelect,
+  },
+  encounter: {
+    select: {
+      _count: {
+        select: {
+          combatants: true,
+        },
+      },
+      currentRound: true,
+      id: true,
+      isTemplate: true,
+      title: true,
+    },
+  },
   sessionId: true,
   sortOrder: true,
   status: true,
@@ -2344,22 +3352,62 @@ const sessionSceneSelect = {
   updatedAt: true,
 } satisfies Prisma.SessionSceneSelect;
 
-const encounterRosterEntrySelect = {
+const encounterSummarySelect = {
+  _count: {
+    select: {
+      combatants: true,
+    },
+  },
+  campaignId: true,
   createdAt: true,
+  currentRound: true,
+  id: true,
+  isTemplate: true,
+  sceneId: true,
+  sessionId: true,
+  sourceTemplateId: true,
+  summary: true,
+  title: true,
+  updatedAt: true,
+} satisfies Prisma.EncounterSelect;
+
+const encounterCombatantSelect = {
+  armorClass: true,
+  conditions: true,
+  createdAt: true,
+  encounterId: true,
   entity: {
     select: entitySummarySelect,
   },
   entityId: true,
+  faction: true,
+  hp: true,
   id: true,
   initiative: true,
+  initiativeModifier: true,
+  isDead: true,
   isDefeated: true,
   isHidden: true,
   label: true,
+  maxHp: true,
   notes: true,
-  sessionId: true,
   sortOrder: true,
   updatedAt: true,
-} satisfies Prisma.EncounterRosterEntrySelect;
+} satisfies Prisma.EncounterCombatantSelect;
+
+const encounterDetailSelect = {
+  ...encounterSummarySelect,
+  activeCombatantId: true,
+  combatants: {
+    orderBy: [
+      {
+        sortOrder: "asc",
+      },
+    ],
+    select: encounterCombatantSelect,
+  },
+  prepNotes: true,
+} satisfies Prisma.EncounterSelect;
 
 const diceRollSelect = {
   breakdown: true,
@@ -2373,7 +3421,6 @@ const diceRollSelect = {
 } satisfies Prisma.DiceRollLogSelect;
 
 const sessionContextSelect = {
-  currentRound: true,
   id: true,
   references: {
     orderBy: { createdAt: "asc" as const },
@@ -2392,7 +3439,6 @@ const sessionContextSelect = {
     orderBy: { sortOrder: "asc" as const },
     select: {
       id: true,
-      sceneType: true,
       status: true,
       title: true,
     },
@@ -2410,14 +3456,12 @@ const campaignSessionSummarySelect = {
   _count: {
     select: {
       diceRolls: true,
-      encounterRoster: true,
+      encounters: true,
       scenes: true,
     },
   },
-  activeRosterEntryId: true,
   campaignId: true,
   createdAt: true,
-  currentRound: true,
   id: true,
   scenes: {
     select: {
@@ -2429,6 +3473,7 @@ const campaignSessionSummarySelect = {
     },
   },
   scheduledAt: true,
+  sessionNumber: true,
   status: true,
   summary: true,
   title: true,
@@ -2444,13 +3489,11 @@ const campaignSessionDetailSelect = {
     select: diceRollSelect,
     take: 12,
   },
-  encounterRoster: {
-    orderBy: [
-      {
-        sortOrder: "asc",
-      },
-    ],
-    select: encounterRosterEntrySelect,
+  encounters: {
+    orderBy: {
+      updatedAt: "desc",
+    },
+    select: encounterSummarySelect,
   },
   references: {
     orderBy: {
@@ -2465,6 +3508,12 @@ const campaignSessionDetailSelect = {
     select: sessionSceneSelect,
   },
   scratchpad: true,
+  sections: {
+    orderBy: {
+      sortOrder: "asc",
+    },
+    select: sessionSectionSelect,
+  },
 } satisfies Prisma.CampaignSessionSelect;
 
 const entityLinkSelect = {
@@ -2587,8 +3636,6 @@ async function requireSessionForCampaign(
 ) {
   const session = await prisma.campaignSession.findFirst({
     select: {
-      activeRosterEntryId: true,
-      currentRound: true,
       id: true,
     },
     where: {
@@ -2604,6 +3651,88 @@ async function requireSessionForCampaign(
   return session;
 }
 
+async function requireSceneForCampaign(
+  input: {
+    campaignId: string;
+    sceneId: string;
+    sessionId?: string | null | undefined;
+  },
+  prisma: PrismaExecutor,
+) {
+  const scene = await prisma.sessionScene.findFirst({
+    select: {
+      id: true,
+      sessionId: true,
+      summary: true,
+      title: true,
+    },
+    where: {
+      id: input.sceneId,
+      ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+      session: {
+        campaignId: input.campaignId,
+      },
+    },
+  });
+
+  if (!scene) {
+    throw new Error("Session scene not found.");
+  }
+
+  return scene;
+}
+
+async function requireEncounterForCampaign(
+  input: {
+    campaignId: string;
+    encounterId: string;
+  },
+  prisma: PrismaExecutor,
+) {
+  const encounter = await prisma.encounter.findFirst({
+    select: {
+      activeCombatantId: true,
+      id: true,
+    },
+    where: {
+      campaignId: input.campaignId,
+      id: input.encounterId,
+    },
+  });
+
+  if (!encounter) {
+    throw new Error("Encounter not found.");
+  }
+
+  return encounter;
+}
+
+async function requireEncounterWithActiveCombatant(
+  input: {
+    campaignId: string;
+    encounterId: string;
+  },
+  prisma: PrismaExecutor,
+) {
+  const encounter = await prisma.encounter.findFirst({
+    select: {
+      activeCombatantId: true,
+      currentRound: true,
+      id: true,
+    },
+    where: {
+      campaignId: input.campaignId,
+      id: input.encounterId,
+    },
+  });
+
+  if (!encounter) {
+    throw new Error("Encounter not found.");
+  }
+
+  return encounter;
+}
+
 async function touchCampaignSession(sessionId: string, userId: string, prisma: PrismaExecutor) {
   await prisma.campaignSession.update({
     data: {
@@ -2611,6 +3740,17 @@ async function touchCampaignSession(sessionId: string, userId: string, prisma: P
     },
     where: {
       id: sessionId,
+    },
+  });
+}
+
+async function touchEncounter(encounterId: string, prisma: PrismaExecutor) {
+  await prisma.encounter.update({
+    data: {
+      updatedAt: new Date(),
+    },
+    where: {
+      id: encounterId,
     },
   });
 }
@@ -2629,10 +3769,98 @@ function compareEncounterOrder(
   return a.sortOrder - b.sortOrder;
 }
 
-function compareEncounterRosterEntries(
-  a: EncounterRosterEntrySummary,
-  b: EncounterRosterEntrySummary,
+function readCombatDefaultsFromFields(fields: Array<{ key: string; value: string }>) {
+  const fieldMap = new Map(fields.map((field) => [field.key, field.value]));
+  const dexScore = readInteger(fieldMap.get("dex"));
+  const initiativeModifier = readInteger(fieldMap.get("initiativeModifier"))
+    ?? (dexScore != null ? Math.floor((dexScore - 10) / 2) : null);
+
+  return {
+    armorClass: readInteger(fieldMap.get("armorClass")),
+    hp: readInteger(fieldMap.get("currentHp")),
+    initiativeModifier,
+    maxHp: readInteger(fieldMap.get("maxHp")),
+  };
+}
+
+async function ensureEntityCombatReady(
+  input: {
+    armorClass?: number | null | undefined;
+    entityId: string;
+    hp?: number | null | undefined;
+    initiativeModifier?: number | null | undefined;
+    maxHp?: number | null | undefined;
+  },
+  prisma: PrismaExecutor,
 ) {
+  const fields = [
+    { key: "combatReady", label: "Combat-ready", value: "true" },
+    ...(input.hp != null ? [{ key: "currentHp", label: "Current HP", value: String(input.hp) }] : []),
+    ...(input.maxHp != null ? [{ key: "maxHp", label: "Max HP", value: String(input.maxHp) }] : []),
+    ...(input.armorClass != null ? [{ key: "armorClass", label: "AC", value: String(input.armorClass) }] : []),
+    ...(input.initiativeModifier != null
+      ? [{ key: "initiativeModifier", label: "Initiative", value: String(input.initiativeModifier) }]
+      : []),
+  ];
+
+  for (const field of fields) {
+    await prisma.entityField.upsert({
+      create: {
+        entityId: input.entityId,
+        key: field.key,
+        label: field.label,
+        value: field.value,
+      },
+      update: {
+        value: field.value,
+      },
+      where: {
+        entityId_key: {
+          entityId: input.entityId,
+          key: field.key,
+        },
+      },
+    });
+  }
+}
+
+function readInteger(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = Number.parseInt(value, 10);
+
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function rollD20() {
+  return Math.floor(Math.random() * 20) + 1;
+}
+
+function readInitiativeModifier(input: {
+  entity?: { fields: Array<{ key: string; value: string }> } | null | undefined;
+  initiativeModifier: number | null;
+}) {
+  if (input.initiativeModifier != null) {
+    return input.initiativeModifier;
+  }
+
+  if (!input.entity) {
+    return 0;
+  }
+
+  return readCombatDefaultsFromFields(input.entity.fields).initiativeModifier ?? 0;
+}
+
+function readConditionList(value: string) {
+  return value
+    .split(",")
+    .map((condition) => condition.trim())
+    .filter(Boolean);
+}
+
+function compareEncounterCombatants(a: EncounterCombatantSummary, b: EncounterCombatantSummary) {
   return compareEncounterOrder(a, b);
 }
 
@@ -2818,13 +4046,11 @@ function mapEntityGraphLink(link: EntityGraphLinkRecord): EntityGraphLink {
 }
 
 function mapSessionContext(session: {
-  currentRound: number;
   id: string;
   references: SessionReferenceRecord[];
   scheduledAt: Date | null;
   scenes: Array<{
     id: string;
-    sceneType: string;
     status: string;
     title: string;
   }>;
@@ -2838,12 +4064,10 @@ function mapSessionContext(session: {
     activeScene: activeScene
       ? {
           id: activeScene.id,
-          sceneType: activeScene.sceneType as SessionSceneType,
           status: activeScene.status,
           title: activeScene.title,
         }
       : null,
-    currentRound: session.currentRound,
     id: session.id,
     references: session.references.map(mapSessionReference),
     scheduledAt: session.scheduledAt,
@@ -2855,16 +4079,15 @@ function mapSessionContext(session: {
 
 function mapCampaignSessionSummary(session: CampaignSessionSummaryRecord): CampaignSessionSummary {
   return {
-    activeRosterEntryId: session.activeRosterEntryId,
     activeSceneId: session.scenes[0]?.id ?? null,
     campaignId: session.campaignId,
     createdAt: session.createdAt,
-    currentRound: session.currentRound,
     diceRollCount: session._count.diceRolls,
-    encounterRosterCount: session._count.encounterRoster,
+    encounterCount: session._count.encounters,
     id: session.id,
     sceneCount: session._count.scenes,
     scheduledAt: session.scheduledAt,
+    sessionNumber: session.sessionNumber ?? null,
     status: session.status,
     summary: session.summary,
     title: session.title,
@@ -2876,12 +4099,11 @@ function mapCampaignSessionDetail(session: CampaignSessionDetailRecord): Campaig
   return {
     ...mapCampaignSessionSummary(session),
     diceRolls: session.diceRolls.map(mapDiceRoll),
-    encounterRoster: session.encounterRoster
-      .map(mapEncounterRosterEntry)
-      .toSorted(compareEncounterRosterEntries),
+    encounters: session.encounters.map(mapEncounterSummary),
     references: session.references.map(mapSessionReference),
     scenes: session.scenes.map(mapSessionScene),
     scratchpad: session.scratchpad,
+    sections: session.sections,
   };
 }
 
@@ -2889,11 +4111,20 @@ function mapSessionScene(scene: SessionSceneRecord): SessionSceneSummary {
   return {
     boxedText: scene.boxedText,
     createdAt: scene.createdAt,
+    encounter: scene.encounter
+      ? {
+          combatantCount: scene.encounter._count.combatants,
+          currentRound: scene.encounter.currentRound,
+          id: scene.encounter.id,
+          isTemplate: scene.encounter.isTemplate,
+          title: scene.encounter.title,
+        }
+      : null,
     gmNotes: scene.gmNotes,
     id: scene.id,
     isActive: scene.isActive,
     references: scene.references.map(mapSessionReference),
-    sceneType: scene.sceneType as SessionSceneType,
+    sections: scene.sections,
     sessionId: scene.sessionId,
     sortOrder: scene.sortOrder,
     status: scene.status,
@@ -2915,20 +4146,53 @@ function mapSessionReference(reference: SessionReferenceRecord): SessionReferenc
   };
 }
 
-function mapEncounterRosterEntry(entry: EncounterRosterEntryRecord): EncounterRosterEntrySummary {
+function mapEncounterSummary(encounter: EncounterSummaryRecord): EncounterSummary {
   return {
-    createdAt: entry.createdAt,
-    entity: entry.entity ? mapEntitySummary(entry.entity) : null,
-    entityId: entry.entityId,
-    id: entry.id,
-    initiative: entry.initiative,
-    isDefeated: entry.isDefeated,
-    isHidden: entry.isHidden,
-    label: entry.label,
-    notes: entry.notes,
-    sessionId: entry.sessionId,
-    sortOrder: entry.sortOrder,
-    updatedAt: entry.updatedAt,
+    campaignId: encounter.campaignId,
+    combatantCount: encounter._count.combatants,
+    createdAt: encounter.createdAt,
+    currentRound: encounter.currentRound,
+    id: encounter.id,
+    isTemplate: encounter.isTemplate,
+    sceneId: encounter.sceneId,
+    sessionId: encounter.sessionId,
+    sourceTemplateId: encounter.sourceTemplateId,
+    summary: encounter.summary,
+    title: encounter.title,
+    updatedAt: encounter.updatedAt,
+  };
+}
+
+function mapEncounterDetail(encounter: EncounterDetailRecord): EncounterDetail {
+  return {
+    ...mapEncounterSummary(encounter),
+    activeCombatantId: encounter.activeCombatantId,
+    combatants: encounter.combatants.map(mapEncounterCombatant).toSorted(compareEncounterCombatants),
+    prepNotes: encounter.prepNotes,
+  };
+}
+
+function mapEncounterCombatant(combatant: EncounterCombatantRecord): EncounterCombatantSummary {
+  return {
+    armorClass: combatant.armorClass,
+    conditions: combatant.conditions,
+    createdAt: combatant.createdAt,
+    encounterId: combatant.encounterId,
+    entity: combatant.entity ? mapEntitySummary(combatant.entity) : null,
+    entityId: combatant.entityId,
+    faction: combatant.faction,
+    hp: combatant.hp,
+    id: combatant.id,
+    initiative: combatant.initiative,
+    initiativeModifier: combatant.initiativeModifier,
+    isDead: combatant.isDead,
+    isDefeated: combatant.isDefeated,
+    isHidden: combatant.isHidden,
+    label: combatant.label,
+    maxHp: combatant.maxHp,
+    notes: combatant.notes,
+    sortOrder: combatant.sortOrder,
+    updatedAt: combatant.updatedAt,
   };
 }
 
@@ -3539,38 +4803,65 @@ type EntityGraphLinkRecord = {
 type CampaignSessionSummaryRecord = {
   _count: {
     diceRolls: number;
-    encounterRoster: number;
+    encounters: number;
     scenes: number;
   };
-  activeRosterEntryId: string | null;
   campaignId: string;
   createdAt: Date;
-  currentRound: number;
   id: string;
   scenes: { id: string }[];
   scheduledAt: Date | null;
+  sessionNumber: number | null;
   status: string;
   summary: string;
   title: string;
   updatedAt: Date;
 };
 
+type SessionSectionRecord = {
+  content: string;
+  id: string;
+  isDefault: boolean;
+  key: string;
+  sortOrder: number;
+  title: string;
+};
+
+type SceneSectionRecord = {
+  content: string;
+  id: string;
+  isDefault: boolean;
+  key: string;
+  sortOrder: number;
+  title: string;
+};
+
 type CampaignSessionDetailRecord = Omit<CampaignSessionSummaryRecord, "scenes"> & {
   diceRolls: DiceRollRecord[];
-  encounterRoster: EncounterRosterEntryRecord[];
+  encounters: EncounterSummaryRecord[];
   references: SessionReferenceRecord[];
   scenes: SessionSceneRecord[];
   scratchpad: string;
+  sections: SessionSectionRecord[];
 };
 
 type SessionSceneRecord = {
   boxedText: string;
   createdAt: Date;
+  encounter: {
+    _count: {
+      combatants: number;
+    };
+    currentRound: number;
+    id: string;
+    isTemplate: boolean;
+    title: string;
+  } | null;
   gmNotes: string;
   id: string;
   isActive: boolean;
   references: SessionReferenceRecord[];
-  sceneType: string;
+  sections: SceneSectionRecord[];
   sessionId: string;
   sortOrder: number;
   status: string;
@@ -3589,19 +4880,49 @@ type SessionReferenceRecord = {
   updatedAt: Date;
 };
 
-type EncounterRosterEntryRecord = {
+type EncounterSummaryRecord = {
+  _count: {
+    combatants: number;
+  };
+  campaignId: string;
   createdAt: Date;
+  currentRound: number;
+  id: string;
+  isTemplate: boolean;
+  sceneId: string | null;
+  sessionId: string | null;
+  sourceTemplateId: string | null;
+  summary: string;
+  title: string;
+  updatedAt: Date;
+};
+
+type EncounterCombatantRecord = {
+  armorClass: number | null;
+  conditions: string;
+  createdAt: Date;
+  encounterId: string;
   entity: EntitySummaryRecord | null;
   entityId: string | null;
+  faction: string;
+  hp: number | null;
   id: string;
   initiative: number | null;
+  initiativeModifier: number | null;
+  isDead: boolean;
   isDefeated: boolean;
   isHidden: boolean;
   label: string;
+  maxHp: number | null;
   notes: string;
-  sessionId: string;
   sortOrder: number;
   updatedAt: Date;
+};
+
+type EncounterDetailRecord = EncounterSummaryRecord & {
+  activeCombatantId: string | null;
+  combatants: EncounterCombatantRecord[];
+  prepNotes: string;
 };
 
 type DiceRollRecord = {

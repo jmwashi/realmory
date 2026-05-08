@@ -4,22 +4,34 @@ import { DiceRoll } from "@dice-roller/rpg-dice-roller";
 import {
   addSessionReferenceForUser,
   advanceEncounterTurnForUser,
+  attachEncounterToSceneForUser,
   createCampaignSessionForUser,
   createDiceRollLogForUser,
   createEncounterRosterEntryForUser,
+  createSceneSectionForUser,
   createSessionSceneForUser,
+  createSessionSectionForUser,
   deleteCampaignSessionForUser,
+  deleteSceneSectionForUser,
+  deleteSessionSectionForUser,
+  detachEncounterFromSceneForUser,
+  importCombatSceneToRosterForUser,
   removeEncounterRosterEntryForUser,
   removeSessionReferenceForUser,
+  rollAllInitiativeForUser,
+  rollSingleInitiativeForUser,
   setActiveCampaignSessionForUser,
   setActiveEncounterRosterEntryForUser,
   setActiveSessionSceneForUser,
+  toggleEncounterConditionForUser,
   updateCampaignSessionRoundForUser,
   updateCampaignSessionStatusForUser,
   updateEncounterRosterEntryForUser,
   updateEntityFieldForUser,
+  updateSceneSectionForUser,
   updateSessionSceneForUser,
   updateSessionScratchpadForUser,
+  updateSessionSectionForUser,
 } from "@realmory/db";
 import { diceNotationSchema } from "@realmory/domain";
 import { revalidatePath } from "next/cache";
@@ -148,17 +160,58 @@ export async function removeSessionReferenceAction(formData: FormData) {
   revalidateCockpit(campaignId, sessionId);
 }
 
-export async function createEncounterRosterEntryAction(formData: FormData) {
+export async function attachEncounterToSceneAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+  const encounterId = readOptionalFormValue(formData, "encounterId");
+
+  await attachEncounterToSceneForUser({
+    campaignId,
+    ...(encounterId ? { encounterId } : {}),
+    sceneId: readFormValue(formData, "sceneId"),
+    sessionId,
+    title: readOptionalFormValue(formData, "title"),
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+  revalidatePath(`/campaigns/${campaignId}/encounters`);
+}
+
+export async function detachEncounterFromSceneAction(formData: FormData) {
   const session = await requireCurrentSession();
   const campaignId = readFormValue(formData, "campaignId");
   const sessionId = readFormValue(formData, "sessionId");
 
+  await detachEncounterFromSceneForUser({
+    campaignId,
+    sceneId: readFormValue(formData, "sceneId"),
+    sessionId,
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+  revalidatePath(`/campaigns/${campaignId}/encounters`);
+}
+
+export async function createEncounterRosterEntryAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+  const entityId = readOptionalFormValue(formData, "entityId") ?? null;
+
   await createEncounterRosterEntryForUser({
     campaignId,
-    entityId: readFormValue(formData, "entityId"),
+    ...(entityId ? { entityId } : {}),
+    armorClass: readNullableInteger(formData, "armorClass"),
+    dexMod: readNullableInteger(formData, "dexMod"),
+    faction: (readOptionalFormValue(formData, "faction") as "hostile" | "friendly" | "neutral") ?? "hostile",
+    hp: readNullableInteger(formData, "hp"),
     initiative: readNullableInteger(formData, "initiative"),
     isHidden: readBooleanValue(formData, "isHidden"),
     label: readFormValue(formData, "label"),
+    maxHp: readNullableInteger(formData, "maxHp"),
     notes: readFormValue(formData, "notes"),
     sessionId,
     userId: session.user.id,
@@ -174,10 +227,15 @@ export async function updateEncounterRosterEntryAction(formData: FormData) {
 
   await updateEncounterRosterEntryForUser({
     campaignId,
+    conditions: readFormValue(formData, "conditions"),
+    faction: (readOptionalFormValue(formData, "faction") as "hostile" | "friendly" | "neutral") ?? "hostile",
+    hp: readNullableInteger(formData, "hp"),
     initiative: readNullableInteger(formData, "initiative"),
+    isDead: readBooleanValue(formData, "isDead"),
     isDefeated: readBooleanValue(formData, "isDefeated"),
     isHidden: readBooleanValue(formData, "isHidden"),
     label: readFormValue(formData, "label"),
+    maxHp: readNullableInteger(formData, "maxHp"),
     notes: readFormValue(formData, "notes"),
     rosterEntryId: readFormValue(formData, "rosterEntryId"),
     sessionId,
@@ -283,6 +341,165 @@ export async function rollDiceAction(formData: FormData) {
     notation: roll.notation,
     sessionId,
     total: roll.total,
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function importCombatSceneToRosterAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await importCombatSceneToRosterForUser({
+    campaignId,
+    sceneId: readFormValue(formData, "sceneId"),
+    sessionId,
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function rollAllInitiativeAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await rollAllInitiativeForUser({
+    campaignId,
+    sessionId,
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function rollSingleInitiativeAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await rollSingleInitiativeForUser({
+    campaignId,
+    rosterEntryId: readFormValue(formData, "rosterEntryId"),
+    sessionId,
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function toggleConditionAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await toggleEncounterConditionForUser({
+    campaignId,
+    condition: readFormValue(formData, "condition"),
+    rosterEntryId: readFormValue(formData, "rosterEntryId"),
+    sessionId,
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function createSessionSectionAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await createSessionSectionForUser({
+    campaignId,
+    content: readFormValue(formData, "content"),
+    sessionId,
+    title: readFormValue(formData, "title"),
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function updateSessionSectionAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await updateSessionSectionForUser({
+    campaignId,
+    content: readFormValue(formData, "content"),
+    sectionId: readFormValue(formData, "sectionId"),
+    sessionId,
+    title: readFormValue(formData, "title"),
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function deleteSessionSectionAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await deleteSessionSectionForUser({
+    campaignId,
+    sectionId: readFormValue(formData, "sectionId"),
+    sessionId,
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function createSceneSectionAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await createSceneSectionForUser({
+    campaignId,
+    content: readFormValue(formData, "content"),
+    sceneId: readFormValue(formData, "sceneId"),
+    sessionId,
+    title: readFormValue(formData, "title"),
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function updateSceneSectionAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await updateSceneSectionForUser({
+    campaignId,
+    content: readFormValue(formData, "content"),
+    sceneId: readFormValue(formData, "sceneId"),
+    sectionId: readFormValue(formData, "sectionId"),
+    sessionId,
+    title: readFormValue(formData, "title"),
+    userId: session.user.id,
+  });
+
+  revalidateCockpit(campaignId, sessionId);
+}
+
+export async function deleteSceneSectionAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = readFormValue(formData, "campaignId");
+  const sessionId = readFormValue(formData, "sessionId");
+
+  await deleteSceneSectionForUser({
+    campaignId,
+    sceneId: readFormValue(formData, "sceneId"),
+    sectionId: readFormValue(formData, "sectionId"),
+    sessionId,
     userId: session.user.id,
   });
 

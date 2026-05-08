@@ -67,33 +67,50 @@ test.describe("email auth, campaign setup, and entities", () => {
     await page.getByRole("button", { name: "Create session" }).click();
 
     await expect(page.getByRole("heading", { name: "Session 12" })).toBeVisible();
-    await page.getByLabel("New scene").fill("The Ash Gate Opens");
+    await page.getByLabel("Scene type").selectOption("combat");
+    await page.getByPlaceholder("New scene title...").fill("The Ash Gate Opens");
     await page.getByRole("button", { name: "Add scene" }).click();
-    await expect(page.getByRole("heading", { name: "The Ash Gate Opens" })).toBeVisible();
+    await expect(page.locator(".scene-prep-row").filter({ hasText: "The Ash Gate Opens" })).toBeVisible();
 
-    await page.getByLabel("Reference entity").selectOption({ label: "Captain Vale (Character)" });
-    await page.getByRole("button", { name: "Add reference" }).click();
+    const sceneReferenceForm = page.locator(".scene-reference-form");
+    await sceneReferenceForm.locator("select").selectOption({ label: "Captain Vale (Character)" });
+    await sceneReferenceForm.getByRole("button", { name: "Attach" }).click();
     await expect(
-      page.locator(".session-reference-card").filter({ hasText: "Captain Vale" }),
+      page.locator(".scene-reference-chips .chip").filter({ hasText: "Captain Vale" }),
     ).toBeVisible();
 
-    await page.getByLabel("Roster entity").selectOption({ label: "Captain Vale (Character)" });
-    await page.getByLabel("Initiative").fill("18");
-    await page.getByRole("button", { name: "Add combatant" }).click();
-    await expect(page.locator(".roster-entry").filter({ hasText: "Captain Vale" })).toBeVisible();
+    await page.getByRole("button", { name: "Create blank encounter" }).click();
+    await page.getByRole("link", { name: "Open encounter" }).click();
+    await expect(page.getByRole("heading", { name: "The Ash Gate Opens Encounter" })).toBeVisible();
+
+    const addLibraryCombatant = page.locator("form.encounter-add-card").filter({ hasText: "Add from library" });
+    await addLibraryCombatant.locator("select[name='entityId']").selectOption({ label: "Captain Vale (Character)" });
+    await addLibraryCombatant.getByLabel("Flip on combat-ready if needed").check();
+    await addLibraryCombatant.locator("input[name='initiativeModifier']").fill("4");
+    await addLibraryCombatant.getByRole("button", { name: "Add combatant" }).click();
+    await expect(page.locator(".encounter-combatant-row").filter({ hasText: "Captain Vale" })).toBeVisible();
+
+    const quickCreateCombatant = page.locator("form.encounter-add-card").filter({ hasText: "Quick-create draft" });
+    await quickCreateCombatant.locator("input[name='title']").fill("Ash Gate Guard");
+    await quickCreateCombatant.locator("input[name='hp']").fill("7");
+    await quickCreateCombatant.locator("input[name='maxHp']").fill("7");
+    await quickCreateCombatant.locator("input[name='armorClass']").fill("13");
+    await quickCreateCombatant.getByRole("button", { name: "Create draft" }).click();
+    await expect(page.locator(".encounter-combatant-row").filter({ hasText: "Ash Gate Guard" })).toBeVisible();
 
     await page.getByLabel("Dice notation").fill("1d20+4");
     await page.getByRole("button", { name: "Roll" }).click();
     await expect(page.locator(".dice-roll").first()).toContainText("1d20+4");
 
-    await page.getByLabel("Decrease Current HP").click();
-    const conditionsOps = page.locator(".roster-conditions").filter({ hasText: "Conditions" });
-    await conditionsOps.getByLabel("Conditions").selectOption(["poisoned"]);
-    await conditionsOps.getByRole("button", { name: "Save" }).click();
+    const captainRunRow = page.locator(".encounter-combatant-row").filter({ hasText: "Captain Vale" });
+    await captainRunRow.locator("input[name='delta']").fill("-1");
+    await captainRunRow.getByRole("button", { name: "Apply" }).click();
+    await captainRunRow.locator("select[name='condition']").selectOption("Poisoned");
+    await captainRunRow.getByRole("button", { name: "Condition" }).click();
 
     await page.getByRole("link", { name: "E2E Harbor" }).click();
-    await expect(page.getByRole("link", { name: /Captain Vale/ })).toContainText("HP 8/24");
-    await expect(page.getByRole("link", { name: /Captain Vale/ })).toContainText("Poisoned");
+    await expect(page.getByRole("link", { name: /Captain Vale/ })).toContainText("HP 9/24");
+    await expect(page.getByRole("link", { name: /Captain Vale/ })).toContainText("Prone");
     await page.getByRole("link", { name: /Captain Vale/ }).click();
 
     await page.getByRole("link", { name: "Edit" }).click();

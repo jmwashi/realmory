@@ -11,6 +11,10 @@ import {
   coreEntityTypeDefinitions,
   createCampaignSessionInputSchema,
   createDiceRollLogInputSchema,
+  addEncounterCombatantInputSchema,
+  attachEncounterToSceneInputSchema,
+  createEncounterInputSchema,
+  quickCreateEncounterCombatantInputSchema,
   createEncounterRosterEntryInputSchema,
   createCampaignInputSchema,
   createEntityInputSchema,
@@ -256,6 +260,7 @@ describe("campaign role permissions", () => {
   it("validates session cockpit inputs", () => {
     const campaignId = "2f6eb2f6-534d-49f7-821e-780d838ad4d2";
     const sessionId = "7ebf8d4e-e71b-43a5-b9fd-e064b1c93c5f";
+    const sceneId = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
     const entityId = "8a0b786a-6f77-47fd-829d-15f3ec90ca13";
 
     expect(
@@ -288,6 +293,50 @@ describe("campaign role permissions", () => {
     ).toMatchObject({
       isHidden: false,
       label: "Ash Knight",
+    });
+    expect(
+      createEncounterInputSchema.parse({
+        campaignId,
+        title: "Ash Gate Ambush",
+      }),
+    ).toMatchObject({
+      prepNotes: "",
+      status: "draft",
+      title: "Ash Gate Ambush",
+    });
+    expect(
+      attachEncounterToSceneInputSchema.parse({
+        campaignId,
+        sceneId,
+        sessionId,
+        title: "Ash Gate Ambush",
+      }),
+    ).toMatchObject({
+      sceneId,
+      sessionId,
+      title: "Ash Gate Ambush",
+    });
+    expect(
+      addEncounterCombatantInputSchema.parse({
+        campaignId,
+        encounterId: entityId,
+        entityId,
+        runId: sessionId,
+      }),
+    ).toMatchObject({
+      faction: "hostile",
+      makeCombatReady: false,
+    });
+    expect(
+      quickCreateEncounterCombatantInputSchema.parse({
+        campaignId,
+        encounterId: entityId,
+        runId: sessionId,
+        title: "Ash Wolf",
+      }),
+    ).toMatchObject({
+      role: "monster",
+      title: "Ash Wolf",
     });
     expect(
       updateSessionScratchpadInputSchema.parse({

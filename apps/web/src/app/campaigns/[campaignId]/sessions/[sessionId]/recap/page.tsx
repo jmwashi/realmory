@@ -64,7 +64,7 @@ export default async function RecapPage({ params }: RecapPageProps) {
               <FlairFleuron width={120} />
             </div>
             <p style={{ margin: "4px 0 0", color: "var(--ink-2)", fontSize: 13.5 }}>
-              {session.scenes.length} scene{session.scenes.length !== 1 ? "s" : ""} · {session.diceRollCount} roll{session.diceRollCount !== 1 ? "s" : ""} · {session.encounterRoster.length} combatant{session.encounterRoster.length !== 1 ? "s" : ""}
+              {session.scenes.length} scene{session.scenes.length !== 1 ? "s" : ""} · {session.diceRollCount} roll{session.diceRollCount !== 1 ? "s" : ""} · {session.encounterRunCount} encounter{session.encounterRunCount !== 1 ? "s" : ""}
             </p>
           </div>
 

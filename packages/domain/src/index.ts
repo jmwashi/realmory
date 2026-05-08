@@ -1288,22 +1288,62 @@ export type UpdateCustomEntityTypeInput = z.input<typeof updateCustomEntityTypeI
 
 export const campaignSessionStatusValues = ["planned", "live", "completed"] as const;
 export const sessionSceneStatusValues = ["planned", "active", "resolved", "skipped"] as const;
-export const sessionSceneTypeValues = ["combat", "narrative", "freeform"] as const;
 export const encounterTurnDirections = ["next", "previous"] as const;
+export const encounterFactions = ["hostile", "friendly", "neutral"] as const;
+export type EncounterFaction = (typeof encounterFactions)[number];
+
+export const D5E_CONDITIONS = [
+  "Blinded", "Charmed", "Deafened", "Exhaustion", "Frightened",
+  "Grappled", "Incapacitated", "Invisible", "Paralyzed", "Petrified",
+  "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious",
+] as const;
+export type D5eCondition = (typeof D5E_CONDITIONS)[number];
+
+export const defaultSessionSectionKeys = ["goals", "plotHooks", "keyNpcs", "preparedEncounters"] as const;
+export type SessionSectionKey = (typeof defaultSessionSectionKeys)[number];
+
+export const defaultSessionSections: ReadonlyArray<{ key: SessionSectionKey; title: string }> = [
+  { key: "goals", title: "Session Goals" },
+  { key: "plotHooks", title: "Plot Hooks" },
+  { key: "keyNpcs", title: "Key NPCs" },
+  { key: "preparedEncounters", title: "Prepared Encounters" },
+];
+
+/** Palette of pre-built section templates users can add to any scene. */
+export const sceneSectionTemplates = [
+  { key: "boxedText", title: "Read Aloud" },
+  { key: "gmNotes", title: "GM Notes" },
+  { key: "tactics", title: "Tactics" },
+  { key: "terrainNotes", title: "Terrain Notes" },
+  { key: "dramaticQuestion", title: "Dramatic Question" },
+  { key: "npcDialogue", title: "NPC Dialogue Notes" },
+  { key: "decisionPoints", title: "Decision Points" },
+  { key: "explorationNotes", title: "Exploration Notes" },
+  { key: "discoveries", title: "Discoveries" },
+  { key: "ambientDescriptions", title: "Ambient Descriptions" },
+  { key: "encounterSetup", title: "Encounter Setup" },
+] as const;
 
 export type CampaignSessionStatus = (typeof campaignSessionStatusValues)[number];
 export type SessionSceneStatus = (typeof sessionSceneStatusValues)[number];
-export type SessionSceneType = (typeof sessionSceneTypeValues)[number];
 export type EncounterTurnDirection = (typeof encounterTurnDirections)[number];
 
 const sessionTitleSchema = z.string().trim().min(2).max(160);
 const sessionSummarySchema = z.string().trim().max(5_000).default("");
 const sessionNotesSchema = z.string().trim().max(30_000).default("");
+const encounterTitleSchema = z.string().trim().min(2).max(160);
+const encounterSummarySchema = z.string().trim().max(5_000).default("");
+const encounterNotesSchema = z.string().trim().max(10_000).default("");
 const encounterInitiativeSchema = z.number().int().min(-99).max(999).nullable().optional();
+const encounterHpSchema = z.number().int().min(0).max(9999).nullable().optional();
+const encounterArmorClassSchema = z.number().int().min(0).max(99).nullable().optional();
+const encounterModifierSchema = z.number().int().min(-20).max(30).nullable().optional();
+const encounterConditionsSchema = z.string().trim().max(500).default("");
 
 export const createCampaignSessionInputSchema = z.object({
   campaignId: z.uuid(),
   scheduledAt: z.date().nullable().optional(),
+  sessionNumber: z.number().int().min(0).max(9999).nullable().optional(),
   summary: sessionSummarySchema,
   title: sessionTitleSchema,
 });
@@ -1327,7 +1367,6 @@ export const createSessionSceneInputSchema = z.object({
   campaignId: z.uuid(),
   boxedText: z.string().trim().max(20_000).default(""),
   gmNotes: sessionNotesSchema,
-  sceneType: z.enum(sessionSceneTypeValues).default("freeform"),
   sessionId: z.uuid(),
   status: z.enum(sessionSceneStatusValues).default("planned"),
   summary: sessionSummarySchema,
@@ -1353,56 +1392,145 @@ export const addSessionReferenceInputSchema = z.object({
   sessionId: z.uuid(),
 });
 
+export const createEncounterInputSchema = z.object({
+  campaignId: z.uuid(),
+  isTemplate: z.boolean().default(false),
+  prepNotes: encounterNotesSchema,
+  sessionId: z.uuid().nullable().optional(),
+  sceneId: z.uuid().nullable().optional(),
+  summary: encounterSummarySchema,
+  title: encounterTitleSchema,
+});
+
+export const updateEncounterInputSchema = z.object({
+  campaignId: z.uuid(),
+  encounterId: z.uuid(),
+  prepNotes: encounterNotesSchema,
+  summary: encounterSummarySchema,
+  title: encounterTitleSchema,
+});
+
+export const deleteEncounterInputSchema = z.object({
+  campaignId: z.uuid(),
+  encounterId: z.uuid(),
+});
+
+export const cloneEncounterFromTemplateInputSchema = z.object({
+  campaignId: z.uuid(),
+  templateEncounterId: z.uuid(),
+  sessionId: z.uuid().nullable().optional(),
+  sceneId: z.uuid().nullable().optional(),
+});
+
+export const addEncounterCombatantInputSchema = z.object({
+  armorClass: encounterArmorClassSchema,
+  campaignId: z.uuid(),
+  conditions: encounterConditionsSchema,
+  encounterId: z.uuid(),
+  entityId: z.uuid().nullable().optional(),
+  faction: z.enum(encounterFactions).default("hostile"),
+  hp: encounterHpSchema,
+  initiative: encounterInitiativeSchema,
+  initiativeModifier: encounterModifierSchema,
+  isHidden: z.boolean().default(false),
+  label: z.string().trim().max(160).default(""),
+  makeCombatReady: z.boolean().default(false),
+  maxHp: encounterHpSchema,
+  notes: encounterNotesSchema,
+});
+
+export const quickCreateEncounterCombatantInputSchema = z.object({
+  armorClass: encounterArmorClassSchema,
+  campaignId: z.uuid(),
+  encounterId: z.uuid(),
+  faction: z.enum(encounterFactions).default("hostile"),
+  hp: encounterHpSchema,
+  initiative: encounterInitiativeSchema,
+  initiativeModifier: encounterModifierSchema,
+  maxHp: encounterHpSchema,
+  notes: encounterNotesSchema,
+  role: z.enum(["npc", "monster", "ally", "villain", "patron", "player-character"]).default("monster"),
+  title: encounterTitleSchema,
+});
+
+export const updateEncounterCombatantInputSchema = z.object({
+  armorClass: encounterArmorClassSchema,
+  campaignId: z.uuid(),
+  combatantId: z.uuid(),
+  conditions: encounterConditionsSchema,
+  encounterId: z.uuid(),
+  faction: z.enum(encounterFactions).default("hostile"),
+  hp: encounterHpSchema,
+  initiative: encounterInitiativeSchema,
+  initiativeModifier: encounterModifierSchema,
+  isDead: z.boolean().default(false),
+  isDefeated: z.boolean().default(false),
+  isHidden: z.boolean().default(false),
+  label: z.string().trim().min(1).max(160),
+  maxHp: encounterHpSchema,
+  notes: encounterNotesSchema,
+});
+
+export const applyEncounterCombatantHpDeltaInputSchema = z.object({
+  campaignId: z.uuid(),
+  combatantId: z.uuid(),
+  delta: z.number().int().min(-9999).max(9999),
+  encounterId: z.uuid(),
+});
+
+export const removeEncounterCombatantInputSchema = z.object({
+  campaignId: z.uuid(),
+  combatantId: z.uuid(),
+  encounterId: z.uuid(),
+});
+
+export const setActiveEncounterCombatantInputSchema = z.object({
+  campaignId: z.uuid(),
+  combatantId: z.uuid().nullable(),
+  encounterId: z.uuid(),
+});
+
+export const advanceEncounterTurnInputSchema = z.object({
+  campaignId: z.uuid(),
+  direction: z.enum(encounterTurnDirections).default("next"),
+  encounterId: z.uuid(),
+});
+
+export const updateEncounterRoundInputSchema = z.object({
+  campaignId: z.uuid(),
+  delta: z.number().int().min(-20).max(20),
+  encounterId: z.uuid(),
+});
+
+export const rollEncounterInitiativeInputSchema = z.object({
+  campaignId: z.uuid(),
+  encounterId: z.uuid(),
+});
+
+export const rollEncounterCombatantInitiativeInputSchema = z.object({
+  campaignId: z.uuid(),
+  combatantId: z.uuid(),
+  encounterId: z.uuid(),
+});
+
+export const toggleEncounterCombatantConditionInputSchema = z.object({
+  campaignId: z.uuid(),
+  combatantId: z.uuid(),
+  condition: z.enum(D5E_CONDITIONS),
+  encounterId: z.uuid(),
+});
+
+export const saveEncounterAsTemplateInputSchema = z.object({
+  campaignId: z.uuid(),
+  encounterId: z.uuid(),
+});
+
 export const removeSessionReferenceInputSchema = z.object({
   campaignId: z.uuid(),
   referenceId: z.uuid(),
   sessionId: z.uuid(),
 });
 
-export const createEncounterRosterEntryInputSchema = z.object({
-  campaignId: z.uuid(),
-  entityId: z.uuid(),
-  initiative: encounterInitiativeSchema,
-  isHidden: z.boolean().default(false),
-  label: z.string().trim().max(160).default(""),
-  notes: z.string().trim().max(5_000).default(""),
-  sessionId: z.uuid(),
-});
-
-export const updateEncounterRosterEntryInputSchema = z.object({
-  campaignId: z.uuid(),
-  initiative: encounterInitiativeSchema,
-  isDefeated: z.boolean().default(false),
-  isHidden: z.boolean().default(false),
-  label: z.string().trim().min(1).max(160),
-  notes: z.string().trim().max(5_000).default(""),
-  rosterEntryId: z.uuid(),
-  sessionId: z.uuid(),
-});
-
-export const removeEncounterRosterEntryInputSchema = z.object({
-  campaignId: z.uuid(),
-  rosterEntryId: z.uuid(),
-  sessionId: z.uuid(),
-});
-
-export const setActiveEncounterRosterEntryInputSchema = z.object({
-  campaignId: z.uuid(),
-  rosterEntryId: z.uuid().nullable(),
-  sessionId: z.uuid(),
-});
-
-export const advanceEncounterTurnInputSchema = z.object({
-  campaignId: z.uuid(),
-  direction: z.enum(encounterTurnDirections).default("next"),
-  sessionId: z.uuid(),
-});
-
-export const updateCampaignSessionRoundInputSchema = z.object({
-  campaignId: z.uuid(),
-  delta: z.number().int().min(-20).max(20),
-  sessionId: z.uuid(),
-});
 
 export const diceNotationSchema = z
   .string()
@@ -1425,6 +1553,52 @@ export const deleteCampaignSessionInputSchema = z.object({
   sessionId: z.uuid(),
 });
 
+export const createSessionSectionInputSchema = z.object({
+  campaignId: z.uuid(),
+  sessionId: z.uuid(),
+  title: z.string().trim().min(1).max(160),
+  content: z.string().trim().max(30_000).default(""),
+});
+
+export const updateSessionSectionInputSchema = z.object({
+  campaignId: z.uuid(),
+  sessionId: z.uuid(),
+  sectionId: z.uuid(),
+  title: z.string().trim().min(1).max(160),
+  content: z.string().trim().max(30_000).default(""),
+});
+
+export const deleteSessionSectionInputSchema = z.object({
+  campaignId: z.uuid(),
+  sessionId: z.uuid(),
+  sectionId: z.uuid(),
+});
+
+export const createSceneSectionInputSchema = z.object({
+  campaignId: z.uuid(),
+  sessionId: z.uuid(),
+  sceneId: z.uuid(),
+  title: z.string().trim().min(1).max(160),
+  content: z.string().trim().max(30_000).default(""),
+});
+
+export const updateSceneSectionInputSchema = z.object({
+  campaignId: z.uuid(),
+  sessionId: z.uuid(),
+  sceneId: z.uuid(),
+  sectionId: z.uuid(),
+  title: z.string().trim().min(1).max(160),
+  content: z.string().trim().max(30_000).default(""),
+});
+
+export const deleteSceneSectionInputSchema = z.object({
+  campaignId: z.uuid(),
+  sessionId: z.uuid(),
+  sceneId: z.uuid(),
+  sectionId: z.uuid(),
+});
+
+
 export const setActiveCampaignSessionInputSchema = z.object({
   campaignId: z.uuid(),
   sessionId: z.uuid().nullable(),
@@ -1436,11 +1610,31 @@ export type UpdateSessionScratchpadInput = z.input<typeof updateSessionScratchpa
 export type CreateSessionSceneInput = z.input<typeof createSessionSceneInputSchema>;
 export type UpdateSessionSceneInput = z.input<typeof updateSessionSceneInputSchema>;
 export type AddSessionReferenceInput = z.input<typeof addSessionReferenceInputSchema>;
-export type CreateEncounterRosterEntryInput = z.input<typeof createEncounterRosterEntryInputSchema>;
-export type UpdateEncounterRosterEntryInput = z.input<typeof updateEncounterRosterEntryInputSchema>;
+export type CreateEncounterInput = z.input<typeof createEncounterInputSchema>;
+export type UpdateEncounterInput = z.input<typeof updateEncounterInputSchema>;
+export type DeleteEncounterInput = z.input<typeof deleteEncounterInputSchema>;
+export type CloneEncounterFromTemplateInput = z.input<typeof cloneEncounterFromTemplateInputSchema>;
+export type AddEncounterCombatantInput = z.input<typeof addEncounterCombatantInputSchema>;
+export type QuickCreateEncounterCombatantInput = z.input<typeof quickCreateEncounterCombatantInputSchema>;
+export type UpdateEncounterCombatantInput = z.input<typeof updateEncounterCombatantInputSchema>;
+export type ApplyEncounterCombatantHpDeltaInput = z.input<typeof applyEncounterCombatantHpDeltaInputSchema>;
+export type RemoveEncounterCombatantInput = z.input<typeof removeEncounterCombatantInputSchema>;
+export type SetActiveEncounterCombatantInput = z.input<typeof setActiveEncounterCombatantInputSchema>;
+export type AdvanceEncounterTurnInput = z.input<typeof advanceEncounterTurnInputSchema>;
+export type UpdateEncounterRoundInput = z.input<typeof updateEncounterRoundInputSchema>;
+export type RollEncounterInitiativeInput = z.input<typeof rollEncounterInitiativeInputSchema>;
+export type RollEncounterCombatantInitiativeInput = z.input<typeof rollEncounterCombatantInitiativeInputSchema>;
+export type ToggleEncounterCombatantConditionInput = z.input<typeof toggleEncounterCombatantConditionInputSchema>;
+export type SaveEncounterAsTemplateInput = z.input<typeof saveEncounterAsTemplateInputSchema>;
 export type CreateDiceRollLogInput = z.input<typeof createDiceRollLogInputSchema>;
 export type DeleteCampaignSessionInput = z.input<typeof deleteCampaignSessionInputSchema>;
 export type SetActiveCampaignSessionInput = z.input<typeof setActiveCampaignSessionInputSchema>;
+export type CreateSessionSectionInput = z.input<typeof createSessionSectionInputSchema>;
+export type UpdateSessionSectionInput = z.input<typeof updateSessionSectionInputSchema>;
+export type DeleteSessionSectionInput = z.input<typeof deleteSessionSectionInputSchema>;
+export type CreateSceneSectionInput = z.input<typeof createSceneSectionInputSchema>;
+export type UpdateSceneSectionInput = z.input<typeof updateSceneSectionInputSchema>;
+export type DeleteSceneSectionInput = z.input<typeof deleteSceneSectionInputSchema>;
 
 export type WikiLink = {
   label?: string;

@@ -3,10 +3,15 @@
 import {
   advanceEncounterTurnForUser,
   createEncounterRosterEntryForUser,
+  importCombatSceneToRosterForUser,
   removeEncounterRosterEntryForUser,
+  rollAllInitiativeForUser,
+  rollSingleInitiativeForUser,
   setActiveEncounterRosterEntryForUser,
   setActiveSessionSceneForUser,
+  toggleEncounterConditionForUser,
   updateCampaignSessionRoundForUser,
+  updateEncounterRosterEntryForUser,
   updateEntityFieldForUser,
   updateSessionSceneForUser,
   updateSessionScratchpadForUser,
@@ -65,18 +70,101 @@ export async function addRosterEntryAction(formData: FormData) {
   const session = await requireCurrentSession();
   const campaignId = val(formData, "campaignId");
   const sessionId = val(formData, "sessionId");
+  const entityId = optVal(formData, "entityId") ?? null;
 
   await createEncounterRosterEntryForUser({
     campaignId,
-    entityId: val(formData, "entityId"),
+    ...(entityId ? { entityId } : {}),
+    armorClass: intOrNull(formData, "armorClass"),
+    dexMod: intOrNull(formData, "dexMod"),
+    faction: (optVal(formData, "faction") as "hostile" | "friendly" | "neutral") ?? "hostile",
+    hp: intOrNull(formData, "hp"),
     initiative: intOrNull(formData, "initiative"),
     isHidden: boolVal(formData, "isHidden"),
     label: val(formData, "label"),
+    maxHp: intOrNull(formData, "maxHp"),
     notes: val(formData, "notes"),
     sessionId,
     userId: session.user.id,
   });
 
+  revalidateLive(campaignId, sessionId);
+}
+
+export async function updateRosterEntryAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = val(formData, "campaignId");
+  const sessionId = val(formData, "sessionId");
+
+  await updateEncounterRosterEntryForUser({
+    campaignId,
+    conditions: val(formData, "conditions"),
+    faction: (optVal(formData, "faction") as "hostile" | "friendly" | "neutral") ?? "hostile",
+    hp: intOrNull(formData, "hp"),
+    initiative: intOrNull(formData, "initiative"),
+    isDead: boolVal(formData, "isDead"),
+    isDefeated: boolVal(formData, "isDefeated"),
+    isHidden: boolVal(formData, "isHidden"),
+    label: val(formData, "label"),
+    maxHp: intOrNull(formData, "maxHp"),
+    notes: val(formData, "notes"),
+    rosterEntryId: val(formData, "rosterEntryId"),
+    sessionId,
+    userId: session.user.id,
+  });
+
+  revalidateLive(campaignId, sessionId);
+}
+
+export async function rollAllInitiativeAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = val(formData, "campaignId");
+  const sessionId = val(formData, "sessionId");
+
+  await rollAllInitiativeForUser({ campaignId, sessionId, userId: session.user.id });
+  revalidateLive(campaignId, sessionId);
+}
+
+export async function rollSingleInitiativeAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = val(formData, "campaignId");
+  const sessionId = val(formData, "sessionId");
+
+  await rollSingleInitiativeForUser({
+    campaignId,
+    rosterEntryId: val(formData, "rosterEntryId"),
+    sessionId,
+    userId: session.user.id,
+  });
+  revalidateLive(campaignId, sessionId);
+}
+
+export async function toggleConditionAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = val(formData, "campaignId");
+  const sessionId = val(formData, "sessionId");
+
+  await toggleEncounterConditionForUser({
+    campaignId,
+    condition: val(formData, "condition"),
+    rosterEntryId: val(formData, "rosterEntryId"),
+    sessionId,
+    userId: session.user.id,
+  });
+  revalidateLive(campaignId, sessionId);
+}
+
+export async function importSceneToRosterAction(formData: FormData) {
+  const session = await requireCurrentSession();
+  const campaignId = val(formData, "campaignId");
+  const sessionId = val(formData, "sessionId");
+
+  await importCombatSceneToRosterForUser({
+    campaignId,
+    sceneId: val(formData, "sceneId"),
+    sessionId,
+    userId: session.user.id,
+  });
   revalidateLive(campaignId, sessionId);
 }
 

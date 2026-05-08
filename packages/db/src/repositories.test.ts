@@ -2,15 +2,22 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   addSessionReferenceForUser,
+  addEncounterCombatantForUser,
+  advanceEncounterRunTurnForUser,
   advanceEncounterTurnForUser,
+  applyEncounterCombatantHpDeltaForUser,
+  attachEncounterToSceneForUser,
   archiveEntityForUser,
   createCampaignSessionForUser,
   createDiceRollLogForUser,
+  createEncounterForUser,
   createEncounterRosterEntryForUser,
   createEntityForUser,
   createSessionSceneForUser,
   createWorkspaceWithCampaign,
   getEntityBacklinks,
+  getEncounterForUser,
+  getEncounterRunForUser,
   getEntityForUser,
   getCampaignSessionForUser,
   getCampaignForUser,
@@ -22,6 +29,9 @@ import {
   listCampaignsForUser,
   resetPrismaClientForTests,
   searchEntitiesForUser,
+  quickCreateEncounterCombatantForUser,
+  rollEncounterRunInitiativeForUser,
+  saveEncounterRunAsTemplateForUser,
   setActiveEncounterRosterEntryForUser,
   updateSessionScratchpadForUser,
   updateEntityFieldForUser,
@@ -40,6 +50,11 @@ describeWithDatabase("campaign repositories", () => {
 
   beforeEach(async () => {
     await prisma.diceRollLog.deleteMany();
+    await prisma.encounterRun.updateMany({ data: { activeCombatantId: null } });
+    await prisma.encounterCombatant.deleteMany();
+    await prisma.encounterCombatantTemplate.deleteMany();
+    await prisma.encounterRun.deleteMany();
+    await prisma.encounter.deleteMany();
     await prisma.encounterRosterEntry.deleteMany();
     await prisma.sessionReference.deleteMany();
     await prisma.sessionScene.deleteMany();
@@ -581,6 +596,123 @@ describeWithDatabase("campaign repositories", () => {
         userId: player.id,
       }),
     ).rejects.toThrow("Not authorized");
+  });
+
+  it("creates scene-linked encounter runs with copied combat state and draft combatants", async () => {
+    const owner = await createUser("encounter-owner@example.test");
+    const { campaign } = await createWorkspaceWithCampaign({
+      campaignName: "Bridge Fight",
+      ownerUserId: owner.id,
+      workspaceName: "Encounter Table",
+    });
+
+    const wolf = await createEntityForUser({
+      campaignId: campaign.id,
+      fields: [
+        { key: "role", value: "monster" },
+        { key: "combatReady", value: "true" },
+        { key: "currentHp", value: "11" },
+        { key: "maxHp", value: "11" },
+        { key: "armorClass", value: "13" },
+        { key: "initiativeModifier", value: "2" },
+      ],
+      title: "Ash Wolf",
+      typeKey: "character",
+      userId: owner.id,
+    });
+    const createdSession = await createCampaignSessionForUser({
+      campaignId: campaign.id,
+      summary: "Cross the bridge.",
+      title: "Session 4",
+      userId: owner.id,
+    });
+    const scene = await createSessionSceneForUser({
+      campaignId: campaign.id,
+      sceneType: "combat",
+      sessionId: createdSession?.id ?? "",
+      title: "Bridge Ambush",
+      userId: owner.id,
+    });
+    const encounter = await createEncounterForUser({
+      campaignId: campaign.id,
+      summary: "Wolves on the bridge.",
+      title: "Bridge Ambush",
+      userId: owner.id,
+    });
+
+    await addEncounterCombatantForUser({
+      campaignId: campaign.id,
+      encounterId: encounter.id,
+      entityId: wolf?.id,
+      userId: owner.id,
+    });
+    const run = await attachEncounterToSceneForUser({
+      campaignId: campaign.id,
+      encounterId: encounter.id,
+      sceneId: scene?.id ?? "",
+      sessionId: createdSession?.id ?? "",
+      userId: owner.id,
+    });
+
+    expect(run?.combatants).toHaveLength(1);
+    expect(run?.combatants[0]).toMatchObject({ hp: 11, label: "Ash Wolf", maxHp: 11 });
+
+    await applyEncounterCombatantHpDeltaForUser({
+      campaignId: campaign.id,
+      combatantId: run?.combatants[0]?.id ?? "",
+      delta: -4,
+      runId: run?.id ?? "",
+      userId: owner.id,
+    });
+    await quickCreateEncounterCombatantForUser({
+      armorClass: 12,
+      campaignId: campaign.id,
+      encounterId: encounter.id,
+      hp: 7,
+      maxHp: 7,
+      runId: run?.id ?? "",
+      title: "Draft Bandit",
+      userId: owner.id,
+    });
+    await rollEncounterRunInitiativeForUser({
+      campaignId: campaign.id,
+      runId: run?.id ?? "",
+      userId: owner.id,
+    });
+    await advanceEncounterRunTurnForUser({
+      campaignId: campaign.id,
+      runId: run?.id ?? "",
+      userId: owner.id,
+    });
+    await saveEncounterRunAsTemplateForUser({
+      campaignId: campaign.id,
+      encounterId: encounter.id,
+      runId: run?.id ?? "",
+      userId: owner.id,
+    });
+
+    const updatedRun = await getEncounterRunForUser({
+      campaignId: campaign.id,
+      runId: run?.id ?? "",
+      userId: owner.id,
+    });
+    const updatedWolf = await getEntityForUser({
+      campaignId: campaign.id,
+      entityId: wolf?.id ?? "",
+      userId: owner.id,
+    });
+    const updatedEncounter = await getEncounterForUser({
+      campaignId: campaign.id,
+      encounterId: encounter.id,
+      userId: owner.id,
+    });
+
+    expect(updatedRun?.combatants.map((combatant) => combatant.label)).toContain("Draft Bandit");
+    expect(updatedRun?.combatants.find((combatant) => combatant.entityId === wolf?.id)?.hp).toBe(7);
+    expect(updatedWolf?.fields).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: "currentHp", value: "11" })]),
+    );
+    expect(updatedEncounter?.templates.length).toBe(2);
   });
 
   async function createUser(email: string) {

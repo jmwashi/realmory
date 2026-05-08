@@ -77,7 +77,7 @@ export default async function SessionsPage({ params, searchParams }: SessionsPag
           {/* Header */}
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 20 }}>
             <div>
-              <h1 className="display" style={{ margin: 0, fontSize: 46, lineHeight: 1.02, letterSpacing: "-0.015em" }}>
+              <h1 className="display" style={{ margin: 0, fontSize: 46, lineHeight: 1.02, letterSpacing: 0 }}>
                 <em>Sessions</em>
               </h1>
               <div style={{ margin: "8px 0 4px", color: "var(--brass)" }}>
@@ -114,6 +114,11 @@ export default async function SessionsPage({ params, searchParams }: SessionsPag
                         <span className={`pill ${STATUS_TONES[session.status] ?? "muted"}`}>
                           {formatStatus(session.status)}
                         </span>
+                        {session.sessionNumber != null && (
+                          <span className="mono" style={{ fontSize: 11, color: "var(--ink-3)", fontWeight: 600 }}>
+                            #{session.sessionNumber}
+                          </span>
+                        )}
                         {session.scheduledAt && (
                           <span style={{ fontSize: 11, color: "var(--ink-3)", display: "flex", alignItems: "center", gap: 4 }}>
                             <CalendarClock size={11} />
@@ -121,13 +126,13 @@ export default async function SessionsPage({ params, searchParams }: SessionsPag
                           </span>
                         )}
                         <span className="mono" style={{ marginLeft: "auto", fontSize: 10.5, color: "var(--ink-4)" }}>
-                          {session.sceneCount} scene{session.sceneCount !== 1 ? "s" : ""} / {session.encounterRosterCount} roster / round {session.currentRound}
+                          {session.sceneCount} scene{session.sceneCount !== 1 ? "s" : ""} / {session.encounterRunCount} encounter{session.encounterRunCount !== 1 ? "s" : ""} / round {session.currentRound}
                         </span>
                       </div>
 
                       <Link
                         href={`/campaigns/${campaignId}/sessions/${session.id}`}
-                        style={{ fontSize: 16, fontWeight: 600, letterSpacing: "-0.01em", color: "inherit", textDecoration: "none" }}
+                          style={{ fontSize: 16, fontWeight: 600, letterSpacing: 0, color: "inherit", textDecoration: "none" }}
                       >
                         {session.title}
                       </Link>
@@ -145,11 +150,11 @@ export default async function SessionsPage({ params, searchParams }: SessionsPag
                           Open
                         </Link>
                         <Link
-                          href={`/campaigns/${campaignId}/sessions/${session.id}/encounter`}
+                          href={`/campaigns/${campaignId}/encounters`}
                           className="btn sm"
                           style={{ textDecoration: "none" }}
                         >
-                          Encounter
+                          Encounters
                         </Link>
                         {session.status !== "completed" && (
                           <form action={setActiveCampaignSessionAction}>
@@ -193,6 +198,16 @@ export default async function SessionsPage({ params, searchParams }: SessionsPag
                   <label className="form-label" htmlFor="session-title">Title</label>
                   <input id="session-title" name="title" placeholder="Session 12: Under the Ash Gate" required />
                 </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label className="form-label" htmlFor="session-number">Session #</label>
+                    <input id="session-number" name="sessionNumber" type="number" placeholder={String(sessions.length + 1)} style={{ height: 32 }} />
+                  </div>
+                  <div className="form-group" style={{ flex: 2 }}>
+                    <label className="form-label" htmlFor="session-date">Scheduled date</label>
+                    <input id="session-date" name="scheduledAt" type="date" style={{ height: 32 }} />
+                  </div>
+                </div>
                 <div className="form-group">
                   <label className="form-label" htmlFor="session-summary">Summary</label>
                   <textarea
@@ -215,7 +230,7 @@ export default async function SessionsPage({ params, searchParams }: SessionsPag
                     <strong style={{ color: "var(--ink)" }}>Scenes</strong> - Prep beats, boxed text, notes, and references.
                   </p>
                   <p style={{ margin: "0 0 6px" }}>
-                    <strong style={{ color: "var(--ink)" }}>Encounter roster</strong> - Initiative, turns, HP, and conditions.
+                    <strong style={{ color: "var(--ink)" }}>Encounters</strong> - Scene-linked combat notepads with copied HP, conditions, and turns.
                   </p>
                   <p style={{ margin: 0 }}>
                     <strong style={{ color: "var(--ink)" }}>Dice roller</strong> - Roll from anywhere with Ctrl+D.

@@ -143,8 +143,8 @@ function DashboardContent({ campaignId }: { campaignId?: string | undefined }) {
       {/* Header */}
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 28 }}>
         <div>
-          <div className="eyebrow" style={{ marginBottom: 6 }}>Friday · 7:30pm</div>
-          <h1 className="display" style={{ margin: 0, fontSize: 54, lineHeight: 0.98, color: "var(--ink)", letterSpacing: "-0.02em" }}>
+          <div className="eyebrow" style={{ marginBottom: 6 }}>Friday / 7:30pm</div>
+          <h1 className="display" style={{ margin: 0, fontSize: 54, lineHeight: 0.98, color: "var(--ink)", letterSpacing: 0 }}>
             Welcome back, <em>Game Master</em>.
           </h1>
           <div style={{ margin: "10px 0", color: "var(--brass)" }}>
@@ -176,7 +176,7 @@ function DashboardContent({ campaignId }: { campaignId?: string | undefined }) {
             Session 12 — Into the Spire
           </h2>
           <p className="drop-cap" style={{ margin: "0 0 18px", color: "var(--ink-2)", fontSize: 13.5, lineHeight: 1.65 }}>
-            The party ascends to confront Vaelith. Four scenes drafted, two need encounter rosters.
+            The party ascends to confront Vaelith. Four scenes drafted, two need linked encounters.
             Encounter difficulty trends hard — adjust if Tessa is still concentrating on Polymorph.
           </p>
 
